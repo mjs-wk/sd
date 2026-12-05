@@ -48,12 +48,18 @@ class CloudSyncResult {
     required this.ok,
     required this.message,
     this.empty = false,
+    this.conflict = false,
+    this.serverVersion,
+    this.serverUpdatedAt,
     this.payload,
   });
 
   final bool ok;
   final String message;
   final bool empty;
+  final bool conflict;
+  final int? serverVersion;
+  final String? serverUpdatedAt;
   final SyncPayload? payload;
 }
 
@@ -61,6 +67,28 @@ class CloudSyncService {
   static const String _kLocalStateKey = 'scooter_dispatch_state_v5';
   static const String _kCloudUrlKey = 'scooter_dispatch_cloud_url';
   static const String _kCloudTokenKey = 'scooter_dispatch_cloud_token';
+  static const String _kCloudVersionKey = 'scooter_dispatch_cloud_version';
+  static const String _kCloudUpdatedAtKey = 'scooter_dispatch_cloud_updated_at';
+
+  static Future<({int version, String updatedAt})> loadCloudVersion() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return (
+        version: prefs.getInt(_kCloudVersionKey) ?? 0,
+        updatedAt: prefs.getString(_kCloudUpdatedAtKey) ?? '',
+      );
+    } catch (_) {
+      return (version: 0, updatedAt: '');
+    }
+  }
+
+  static Future<void> saveCloudVersion(int version, String updatedAt) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_kCloudVersionKey, version);
+      await prefs.setString(_kCloudUpdatedAtKey, updatedAt);
+    } catch (_) {}
+  }
 
   static Future<CloudSyncConfig> loadCloudConfig() async {
     try {
@@ -146,16 +174,23 @@ class CloudSyncService {
         return CloudSyncResult(
           ok: true,
           empty: true,
+          serverVersion: 0,
           message: decoded['message']?.toString() ?? '試算表尚無資料',
         );
       }
 
       final data = decoded['data'] as Map<String, dynamic>;
       final payload = _decodeData(data);
+      final serverVer = decoded['version'] is num
+          ? (decoded['version'] as num).round()
+          : int.tryParse(decoded['version']?.toString() ?? '') ?? 1;
+      final serverTime = decoded['updatedAt']?.toString() ?? '';
       return CloudSyncResult(
         ok: true,
+        serverVersion: serverVer,
+        serverUpdatedAt: serverTime,
         message:
-            '已從 Google 試算表載入（含 ${payload.rostersByWeek.length} 週排班、${payload.historyRecords.length} 筆歷史紀錄）',
+            '已從 Google 試算表載入最新版（v$serverVer · ${payload.rostersByWeek.length} 週排班、${payload.historyRecords.length} 筆歷史）',
         payload: payload,
       );
     } catch (e) {
@@ -170,6 +205,8 @@ class CloudSyncService {
     required CloudSyncConfig config,
     required SyncPayload payload,
     required List<Map<String, dynamic>> exportedAssignments,
+    required int expectedVersion,
+    bool force = false,
   }) async {
     if (!config.isConfigured) {
       return const CloudSyncResult(
@@ -182,6 +219,8 @@ class CloudSyncService {
       final uri = Uri.parse(config.scriptUrl.trim());
       final bodyMap = {
         'token': config.accessToken.trim(),
+        'expectedVersion': expectedVersion,
+        'force': force,
         'data': {
           ..._encodeData(payload),
           'assignments': exportedAssignments,
@@ -206,15 +245,36 @@ class CloudSyncService {
       if (response.body.trim().startsWith('{')) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         if (decoded['ok'] != true) {
+          final isConflict = decoded['conflict'] == true;
+          final sVer = decoded['serverVersion'] is num
+              ? (decoded['serverVersion'] as num).round()
+              : int.tryParse(decoded['serverVersion']?.toString() ?? '');
           return CloudSyncResult(
             ok: false,
+            conflict: isConflict,
+            serverVersion: sVer,
+            serverUpdatedAt: decoded['serverUpdatedAt']?.toString(),
             message: decoded['error']?.toString() ?? '寫入被拒絕',
           );
         }
+
+        final nextVer = decoded['version'] is num
+            ? (decoded['version'] as num).round()
+            : int.tryParse(decoded['version']?.toString() ?? '') ??
+                (expectedVersion + 1);
+        final updatedAt = decoded['updatedAt']?.toString() ?? '';
+        return CloudSyncResult(
+          ok: true,
+          serverVersion: nextVer,
+          serverUpdatedAt: updatedAt,
+          message: decoded['message']?.toString() ??
+              '已成功同步寫回 Google 試算表（版本 v$nextVer）',
+        );
       }
 
-      return const CloudSyncResult(
+      return CloudSyncResult(
         ok: true,
+        serverVersion: expectedVersion + 1,
         message: '已成功同步寫回 Google 試算表（含多週排班與歷史紀錄分頁）',
       );
     } catch (e) {

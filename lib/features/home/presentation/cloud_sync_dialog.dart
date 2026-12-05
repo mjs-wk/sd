@@ -58,10 +58,20 @@ class _CloudSyncDialogState extends State<CloudSyncDialog> {
     });
   }
 
-  Future<void> _handlePush(AppState state) async {
+  Future<void> _handlePush(AppState state, {bool force = false}) async {
     await _saveOnly(state);
-    final res = await state.pushToGoogleSheets();
+    final res = await state.pushToGoogleSheets(force: force);
     if (!mounted) return;
+    if (res.conflict) {
+      final action = await showCloudConflictDialog(context, state, res);
+      if (!mounted) return;
+      if (action == 'pull') {
+        await _handlePull(state);
+      } else if (action == 'force') {
+        await _handlePush(state, force: true);
+      }
+      return;
+    }
     setState(() {
       _feedbackOk = res.ok;
       _feedback = res.message;
@@ -204,4 +214,77 @@ class _CloudSyncDialogState extends State<CloudSyncDialog> {
       ],
     );
   }
+}
+
+/// Shared conflict resolution dialog when another colleague has saved a newer cloud version.
+Future<String?> showCloudConflictDialog(
+  BuildContext context,
+  AppState state,
+  CloudSyncResult res,
+) {
+  return showDialog<String>(
+    context: context,
+    builder: (context) {
+      return AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706)),
+            SizedBox(width: 8),
+            Text('偵測到同事已更新雲端資料'),
+          ],
+        ),
+        content: SizedBox(
+          width: 440,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                res.message,
+                style: const TextStyle(fontSize: 13.5, height: 1.5),
+              ),
+              if (res.serverUpdatedAt != null && res.serverUpdatedAt!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '雲端最後更新時間：${res.serverUpdatedAt}',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7ED),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFFED7AA)),
+                ),
+                child: const Text(
+                  '建議先點「載入雲端最新版」查看同事剛剛改動了什麼，避免直接覆蓋掉對方的更新。',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF9A3412)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).pop('force'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+            ),
+            child: const Text('仍要強制覆蓋'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(context).pop('pull'),
+            icon: const Icon(Icons.cloud_download_outlined, size: 17),
+            label: const Text('載入雲端最新版（推薦）'),
+          ),
+        ],
+      );
+    },
+  );
 }

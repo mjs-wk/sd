@@ -69,9 +69,23 @@ class _HomeShellPageState extends State<HomeShellPage> {
     );
   }
 
-  Future<void> _quickPush(BuildContext context, AppState state) async {
-    final res = await state.pushToGoogleSheets();
+  Future<void> _quickPush(
+    BuildContext context,
+    AppState state, {
+    bool force = false,
+  }) async {
+    final res = await state.pushToGoogleSheets(force: force);
     if (!context.mounted) return;
+    if (res.conflict) {
+      final action = await showCloudConflictDialog(context, state, res);
+      if (!context.mounted) return;
+      if (action == 'pull') {
+        await _quickPull(context, state);
+      } else if (action == 'force') {
+        await _quickPush(context, state, force: true);
+      }
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(res.message)),
     );
@@ -232,7 +246,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               ),
                             ),
                             Text(
-                              '電腦排班控制台 · v1.8',
+                              '電腦排班控制台 · v1.9',
                               style: TextStyle(
                                 color: Color(0xFF94A3B8),
                                 fontSize: 11,
@@ -301,7 +315,9 @@ class _HomeShellPageState extends State<HomeShellPage> {
                         const SizedBox(height: 6),
                         Text(
                           state.isCloudConfigured
-                              ? '支援多人同步讀寫試算表'
+                              ? (state.cloudVersion > 0
+                                  ? '雲端版本 v${state.cloudVersion} · 防覆蓋保護中'
+                                  : '支援多人排隊鎖與版本防覆蓋')
                               : '可串接 Google 試算表跨機同步',
                           style: const TextStyle(
                             color: Color(0xFF94A3B8),

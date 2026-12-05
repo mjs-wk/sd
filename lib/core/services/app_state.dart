@@ -42,6 +42,8 @@ class AppState extends ChangeNotifier {
   bool _isSyncing = false;
   DateTime? _lastSyncedAt;
   String? _lastSyncMessage;
+  int _cloudVersion = 0;
+  String _cloudUpdatedAt = '';
 
   List<PatrolArea> get areas => List.unmodifiable(_areas);
   List<Scooter> get scooters => List.unmodifiable(_scooters);
@@ -62,6 +64,8 @@ class AppState extends ChangeNotifier {
   bool get isSyncing => _isSyncing;
   DateTime? get lastSyncedAt => _lastSyncedAt;
   String? get lastSyncMessage => _lastSyncMessage;
+  int get cloudVersion => _cloudVersion;
+  String get cloudUpdatedAt => _cloudUpdatedAt;
 
   List<String> get availableHistoryMonths {
     final months = _historyRecords.map((r) => r.yearMonth).where((m) => m.isNotEmpty).toSet().toList();
@@ -93,6 +97,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> _hydrateFromLocal() async {
     _cloudConfig = await CloudSyncService.loadCloudConfig();
+    final ver = await CloudSyncService.loadCloudVersion();
+    _cloudVersion = ver.version;
+    _cloudUpdatedAt = ver.updatedAt;
     final local = await CloudSyncService.loadLocal();
     if (local != null && local.scooters.isNotEmpty && local.areas.isNotEmpty) {
       _applyPayload(local, persist: false);
@@ -143,16 +150,23 @@ class AppState extends ChangeNotifier {
     final res = await CloudSyncService.pullFromGoogleSheets(_cloudConfig);
     _isSyncing = false;
     _lastSyncMessage = res.message;
-    if (res.ok && !res.empty && res.payload != null) {
-      _lastSyncedAt = DateTime.now();
-      _applyPayload(res.payload!, persist: true);
-    } else {
-      notifyListeners();
+    if (res.ok) {
+      if (res.serverVersion != null) {
+        _cloudVersion = res.serverVersion!;
+        _cloudUpdatedAt = res.serverUpdatedAt ?? '';
+        unawaited(CloudSyncService.saveCloudVersion(_cloudVersion, _cloudUpdatedAt));
+      }
+      if (!res.empty && res.payload != null) {
+        _lastSyncedAt = DateTime.now();
+        _applyPayload(res.payload!, persist: true);
+        return res;
+      }
     }
+    notifyListeners();
     return res;
   }
 
-  Future<CloudSyncResult> pushToGoogleSheets() async {
+  Future<CloudSyncResult> pushToGoogleSheets({bool force = false}) async {
     _isSyncing = true;
     notifyListeners();
 
@@ -191,12 +205,19 @@ class AppState extends ChangeNotifier {
         historyRecords: _historyRecords,
       ),
       exportedAssignments: exportedAssignments,
+      expectedVersion: _cloudVersion,
+      force: force,
     );
 
     _isSyncing = false;
     _lastSyncMessage = res.message;
     if (res.ok) {
       _lastSyncedAt = DateTime.now();
+      if (res.serverVersion != null) {
+        _cloudVersion = res.serverVersion!;
+        _cloudUpdatedAt = res.serverUpdatedAt ?? '';
+        unawaited(CloudSyncService.saveCloudVersion(_cloudVersion, _cloudUpdatedAt));
+      }
     }
     notifyListeners();
     return res;
