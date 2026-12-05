@@ -21,6 +21,7 @@ const SHEET_NAMES = {
   roster: '週排班表',
   config: '系統設定',
   assignments: '最新配車結果',
+  history: '歷史配車紀錄',
 };
 
 function _jsonResponse(obj) {
@@ -89,6 +90,7 @@ function doGet(e) {
     const areasSheet = ss.getSheetByName(SHEET_NAMES.areas);
     const rosterSheet = ss.getSheetByName(SHEET_NAMES.roster);
     const configSheet = ss.getSheetByName(SHEET_NAMES.config);
+    const historySheet = ss.getSheetByName(SHEET_NAMES.history);
 
     if (!scootersSheet || scootersSheet.getLastRow() < 2) {
       return _jsonResponse({
@@ -114,6 +116,7 @@ function doGet(e) {
         areas: _sheetToObjects(areasSheet),
         roster: _sheetToObjects(rosterSheet),
         config: configMap,
+        history: _sheetToObjects(historySheet),
       },
     });
   } catch (err) {
@@ -166,7 +169,7 @@ function doPost(e) {
       _writeObjectsToSheet(
         ss,
         SHEET_NAMES.roster,
-        ['officerId', 'officerName', 'day0', 'day1', 'day2', 'day3', 'day4', 'day5'],
+        ['weekStart', 'officerId', 'officerName', 'day0', 'day1', 'day2', 'day3', 'day4', 'day5'],
         data.roster
       );
     }
@@ -180,8 +183,17 @@ function doPost(e) {
       _writeObjectsToSheet(
         ss,
         SHEET_NAMES.assignments,
-        ['weekday', 'officerNo', 'officerName', 'areaCode', 'areaName', 'distanceKm', 'plateNumber', 'model', 'batteryBars', 'estimatedDailyKm', 'projectedMonthlyKm', 'matchReason', 'warnings'],
+        ['date', 'weekday', 'officerNo', 'officerName', 'areaCode', 'areaName', 'distanceKm', 'plateNumber', 'model', 'batteryBars', 'estimatedDailyKm', 'projectedMonthlyKm', 'matchReason', 'warnings'],
         data.assignments
+      );
+    }
+
+    if (Array.isArray(data.history)) {
+      _writeObjectsToSheet(
+        ss,
+        SHEET_NAMES.history,
+        ['date', 'weekStart', 'weekday', 'officerId', 'officerNo', 'officerName', 'areaId', 'areaCode', 'areaName', 'distanceKm', 'scooterId', 'plateNumber', 'model', 'estimatedDailyKm', 'actualKm', 'endBatteryBars', 'isOwnScooter'],
+        data.history
       );
     }
 

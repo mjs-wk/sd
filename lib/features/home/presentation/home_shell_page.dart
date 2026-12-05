@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/services/app_state.dart';
 import '../../dispatch/presentation/dispatch_page.dart';
+import '../../history/presentation/history_page.dart';
 import '../../officers/presentation/officers_page.dart';
 import '../../roster/presentation/roster_page.dart';
 import '../../vehicles/presentation/vehicles_page.dart';
@@ -19,9 +20,10 @@ class _HomeShellPageState extends State<HomeShellPage> {
 
   static const List<String> _titles = [
     '每日配車調度',
-    '週六天區域排班',
+    '多週區域排班',
     '機車車隊管理',
     '開單人員管理',
+    '歷史紀錄查詢',
   ];
 
   static const List<({String label, IconData icon, IconData selectedIcon})> _navItems = [
@@ -31,7 +33,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
       selectedIcon: Icons.assignment,
     ),
     (
-      label: '週六天區域排班',
+      label: '多週區域排班',
       icon: Icons.calendar_view_week_outlined,
       selectedIcon: Icons.calendar_view_week,
     ),
@@ -45,6 +47,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
       icon: Icons.badge_outlined,
       selectedIcon: Icons.badge,
     ),
+    (
+      label: '歷史紀錄查詢',
+      icon: Icons.history_outlined,
+      selectedIcon: Icons.history,
+    ),
   ];
 
   static const List<Widget> _pages = [
@@ -52,6 +59,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
     RosterPage(),
     VehiclesPage(),
     OfficersPage(),
+    HistoryPage(),
   ];
 
   void _openCloudDialog(BuildContext context) {
@@ -167,6 +175,11 @@ class _HomeShellPageState extends State<HomeShellPage> {
             selectedIcon: Icon(Icons.badge),
             label: '人員管理',
           ),
+          const NavigationDestination(
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history),
+            label: '歷史查詢',
+          ),
         ],
       ),
     );
@@ -219,7 +232,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               ),
                             ),
                             Text(
-                              '電腦排班控制台 · v1.3',
+                              '電腦排班控制台 · v1.4',
                               style: TextStyle(
                                 color: Color(0xFF94A3B8),
                                 fontSize: 11,

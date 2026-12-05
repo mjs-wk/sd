@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/models/history_models.dart';
 import '../../../core/models/officer.dart';
 import '../../../core/models/patrol_area.dart';
 import '../../../core/services/app_state.dart';
@@ -15,12 +16,26 @@ class RosterPage extends StatefulWidget {
 
 class _RosterPageState extends State<RosterPage> {
   int _subTabIndex = 0; // 0 = 週六天排班, 1 = 區域路段庫
+  String? _viewingWeekStartIso;
   int _viewingDayIndex = 0;
   String _search = '';
+
+  String _activeWeekIso(AppState state) {
+    _viewingWeekStartIso ??= state.selectedWeekStartIso;
+    return _viewingWeekStartIso!;
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
+    final weekIso = _activeWeekIso(state);
+    final now = DateTime.now();
+    final baseMonIso = WeekDateUtils.toIsoDate(WeekDateUtils.activeWorkWeekMonday(now));
+    final prevMonIso = WeekDateUtils.shiftWeek(baseMonIso, -1);
+    final nextMonIso = WeekDateUtils.shiftWeek(baseMonIso, 1);
+    final next2MonIso = WeekDateUtils.shiftWeek(baseMonIso, 2);
+    final weekBadge = WeekDateUtils.relativeWeekBadge(weekIso, now);
+    final hasWeekData = state.hasRosterForWeek(weekIso);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -39,115 +54,183 @@ class _RosterPageState extends State<RosterPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (isDesktop)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        SelectablePill(
-                          label: '下週 6 天矩陣排班表',
-                          icon: Icons.calendar_view_week,
-                          selected: _subTabIndex == 0,
-                          onTap: () => setState(() => _subTabIndex = 0),
-                        ),
-                        SelectablePill(
-                          label: '區域路段庫 (${state.areas.length})',
-                          icon: Icons.map_outlined,
-                          selected: _subTabIndex == 1,
-                          onTap: () => setState(() => _subTabIndex = 1),
-                        ),
-                        SizedBox(
-                          width: 240,
-                          child: TextField(
-                            decoration: InputDecoration(
-                              hintText: _subTabIndex == 0
-                                  ? '搜尋開單員或區域...'
-                                  : '搜尋路段、編號或行政區...',
-                              prefixIcon: const Icon(Icons.search, size: 18),
-                            ),
-                            onChanged: (v) => setState(() => _search = v),
+                  // Sub-tab + Week Switcher bar
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SelectablePill(
+                        label: isDesktop ? '多週 6 天矩陣排班表' : '多週 6 天排班',
+                        icon: Icons.calendar_view_week,
+                        selected: _subTabIndex == 0,
+                        onTap: () => setState(() => _subTabIndex = 0),
+                      ),
+                      SelectablePill(
+                        label: '區域路段庫 (${state.areas.length})',
+                        icon: Icons.map_outlined,
+                        selected: _subTabIndex == 1,
+                        onTap: () => setState(() => _subTabIndex = 1),
+                      ),
+                      if (_subTabIndex == 0) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.grey.shade300),
                           ),
-                        ),
-                        if (_subTabIndex == 0) ...[
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              state.copyRosterDayToAll(0);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('已將週一排班複製到下週全部 6 天（週一～週六）'),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: '上一週',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => setState(
+                                  () => _viewingWeekStartIso =
+                                      WeekDateUtils.shiftWeek(weekIso, -1),
                                 ),
-                              );
-                            },
-                            icon: const Icon(Icons.copy_all, size: 17),
-                            label: const Text('將週一複製到全週'),
+                                icon: const Icon(Icons.chevron_left, size: 19),
+                              ),
+                              Text(
+                                WeekDateUtils.formatWeekRange(weekIso),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFDBEAFE),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  weekBadge,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1D4ED8),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: '下一週',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => setState(
+                                  () => _viewingWeekStartIso =
+                                      WeekDateUtils.shiftWeek(weekIso, 1),
+                                ),
+                                icon: const Icon(Icons.chevron_right, size: 19),
+                              ),
+                            ],
                           ),
+                        ),
+                        SelectablePill(
+                          label: '上週',
+                          selected: weekIso == prevMonIso,
+                          onTap: () => setState(() => _viewingWeekStartIso = prevMonIso),
+                        ),
+                        SelectablePill(
+                          label: '本週',
+                          selected: weekIso == baseMonIso,
+                          onTap: () => setState(() => _viewingWeekStartIso = baseMonIso),
+                        ),
+                        SelectablePill(
+                          label: '下週',
+                          selected: weekIso == nextMonIso,
+                          onTap: () => setState(() => _viewingWeekStartIso = nextMonIso),
+                        ),
+                        SelectablePill(
+                          label: '下下週',
+                          selected: weekIso == next2MonIso,
+                          onTap: () => setState(() => _viewingWeekStartIso = next2MonIso),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  // Search + Week Copy Actions
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: isDesktop ? 260 : double.infinity,
+                        child: TextField(
+                          decoration: InputDecoration(
+                            hintText: _subTabIndex == 0
+                                ? '搜尋開單員姓名、工號或區域...'
+                                : '搜尋路段名稱、編號或行政區...',
+                            prefixIcon: const Icon(Icons.search, size: 18),
+                          ),
+                          onChanged: (v) => setState(() => _search = v),
+                        ),
+                      ),
+                      if (_subTabIndex == 0) ...[
+                        FilledButton.tonalIcon(
+                          onPressed: () {
+                            state.copyRosterFromPreviousWeek(weekIso);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '已從上一週複製整週 6 天排班至 ${WeekDateUtils.formatWeekRange(weekIso)}',
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.content_copy, size: 16),
+                          label: const Text('從上一週複製整週'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            final srcDay = isDesktop ? 0 : _viewingDayIndex;
+                            state.copyRosterDayToAllForWeek(weekIso, srcDay);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '已將${MockDataSeed.weekdayLabels[srcDay]}排班複製到該週全部 6 天',
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.copy_all, size: 17),
+                          label: Text(
+                            isDesktop
+                                ? '將週一複製到全週'
+                                : '將${MockDataSeed.weekdayLabels[_viewingDayIndex]}複製到全週',
+                          ),
+                        ),
+                        if (isDesktop)
                           Text(
-                            '點擊表格任一格即可調班或設為休假',
+                            '點擊任一格即可調班或設休假；本週與下週獨立儲存',
                             style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                           ),
-                        ],
                       ],
-                    )
-                  else ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        SelectablePill(
-                          label: '下週 6 天排班',
-                          icon: Icons.calendar_view_week,
-                          selected: _subTabIndex == 0,
-                          onTap: () => setState(() => _subTabIndex = 0),
-                        ),
-                        SelectablePill(
-                          label: '區域路段庫 (${state.areas.length})',
-                          icon: Icons.map_outlined,
-                          selected: _subTabIndex == 1,
-                          onTap: () => setState(() => _subTabIndex = 1),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    if (_subTabIndex == 0) ...[
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                    ],
+                  ),
+                  if (!isDesktop && _subTabIndex == 0) ...[
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
                         children: [
-                          for (var day = 0; day < MockDataSeed.weekdayLabels.length; day++)
+                          for (var day = 0; day < MockDataSeed.weekdayLabels.length; day++) ...[
                             SelectablePill(
                               label:
-                                  '${MockDataSeed.weekdayLabels[day]} (${state.scheduledCountForDay(day)})',
+                                  '${MockDataSeed.weekdayLabels[day]} ${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(weekIso, day))} (${state.scheduledCountForWeekDay(weekIso, day)})',
                               selected: _viewingDayIndex == day,
                               onTap: () => setState(() => _viewingDayIndex = day),
                             ),
-                          TextButton.icon(
-                            onPressed: () {
-                              state.copyRosterDayToAll(_viewingDayIndex);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '已將${MockDataSeed.weekdayLabels[_viewingDayIndex]}排班複製到下週全部 6 天',
-                                  ),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.copy_all, size: 17),
-                            label: const Text('複製到全週'),
-                          ),
+                            const SizedBox(width: 6),
+                          ],
                         ],
                       ),
-                      const SizedBox(height: 8),
-                    ],
-                    TextField(
-                      decoration: InputDecoration(
-                        hintText: _subTabIndex == 0
-                            ? '搜尋開單員姓名、工號或區域名稱...'
-                            : '搜尋路段名稱、編號或行政區...',
-                        prefixIcon: const Icon(Icons.search, size: 18),
-                      ),
-                      onChanged: (v) => setState(() => _search = v),
                     ),
                   ],
                 ],
@@ -156,9 +239,11 @@ class _RosterPageState extends State<RosterPage> {
             const Divider(height: 1),
             Expanded(
               child: _subTabIndex == 0
-                  ? (isDesktop
-                      ? _buildDesktopWeeklyMatrix(context, state)
-                      : _buildMobileWeeklyRosterList(context, state))
+                  ? (!hasWeekData
+                      ? _buildEmptyWeekPrompt(context, state, weekIso)
+                      : (isDesktop
+                          ? _buildDesktopWeeklyMatrix(context, state, weekIso)
+                          : _buildMobileWeeklyRosterList(context, state, weekIso)))
                   : (isDesktop
                       ? _buildDesktopAreaTable(context, state)
                       : _buildMobileAreaCatalogList(context, state)),
@@ -169,8 +254,55 @@ class _RosterPageState extends State<RosterPage> {
     );
   }
 
-  /// Desktop 6-day Excel-like matrix (Officers x Mon..Sat).
-  Widget _buildDesktopWeeklyMatrix(BuildContext context, AppState state) {
+  Widget _buildEmptyWeekPrompt(
+    BuildContext context,
+    AppState state,
+    String weekIso,
+  ) {
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 440),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.event_note_outlined, size: 44, color: Color(0xFF1A56DB)),
+            const SizedBox(height: 10),
+            Text(
+              '${WeekDateUtils.formatWeekRange(weekIso)} 尚未建立排班',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '您可以直接從上一週複製整週 6 天排班作為底稿，再針對輪休與換線人員微調，完全不會影響目前本週的配車作業。',
+              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600, height: 1.5),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () {
+                state.copyRosterFromPreviousWeek(weekIso);
+              },
+              icon: const Icon(Icons.content_copy),
+              label: const Text('從上一週複製整週排班'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopWeeklyMatrix(
+    BuildContext context,
+    AppState state,
+    String weekIso,
+  ) {
     final q = _search.trim().toLowerCase();
     final officers = state.officers.where((o) {
       if (q.isEmpty) return true;
@@ -178,7 +310,7 @@ class _RosterPageState extends State<RosterPage> {
         return true;
       }
       for (var d = 0; d < 6; d++) {
-        final area = state.areaById(state.rosterAreaId(d, o.id));
+        final area = state.areaById(state.rosterAreaIdForWeek(weekIso, d, o.id));
         if (area != null &&
             (area.name.toLowerCase().contains(q) || area.code.toLowerCase().contains(q))) {
           return true;
@@ -197,7 +329,6 @@ class _RosterPageState extends State<RosterPage> {
         ),
         child: Column(
           children: [
-            // Sticky Header
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
@@ -216,7 +347,7 @@ class _RosterPageState extends State<RosterPage> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Text(
-                          '${MockDataSeed.weekdayLabels[d]} (${state.scheduledCountForDay(d)}人)',
+                          '${MockDataSeed.weekdayLabels[d]} ${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(weekIso, d))} (${state.scheduledCountForWeekDay(weekIso, d)})',
                           style: _rosterThStyle,
                         ),
                       ),
@@ -254,14 +385,18 @@ class _RosterPageState extends State<RosterPage> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
-                                officer.isActive
-                                    ? '${officer.habitLabel} ${officer.mileageFactor.toStringAsFixed(2)}x'
-                                    : '暫停出勤',
+                                !officer.isActive
+                                    ? '暫停出勤'
+                                    : officer.usesOwnScooter
+                                        ? '自備車 · ${officer.mileageFactor.toStringAsFixed(2)}x'
+                                        : '${officer.habitLabel} ${officer.mileageFactor.toStringAsFixed(2)}x',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: officer.isActive
-                                      ? Colors.grey.shade600
-                                      : const Color(0xFFDC2626),
+                                  color: !officer.isActive
+                                      ? const Color(0xFFDC2626)
+                                      : officer.usesOwnScooter
+                                          ? const Color(0xFFB45309)
+                                          : Colors.grey.shade600,
                                 ),
                               ),
                             ],
@@ -269,7 +404,7 @@ class _RosterPageState extends State<RosterPage> {
                         ),
                         for (var d = 0; d < 6; d++)
                           Expanded(
-                            child: _buildMatrixCell(context, state, officer, d),
+                            child: _buildMatrixCell(context, state, weekIso, officer, d),
                           ),
                       ],
                     ),
@@ -286,10 +421,11 @@ class _RosterPageState extends State<RosterPage> {
   Widget _buildMatrixCell(
     BuildContext context,
     AppState state,
+    String weekIso,
     Officer officer,
     int dayIndex,
   ) {
-    final areaId = state.rosterAreaId(dayIndex, officer.id);
+    final areaId = state.rosterAreaIdForWeek(weekIso, dayIndex, officer.id);
     final area = state.areaById(areaId);
     final restrictedMax = state.ruleConfig.restrictedLowBatteryMaxDistanceKm;
 
@@ -311,7 +447,8 @@ class _RosterPageState extends State<RosterPage> {
         borderRadius: BorderRadius.circular(7),
         child: InkWell(
           borderRadius: BorderRadius.circular(7),
-          onTap: () => _pickAreaForOfficer(context, state, officer, dayIndex, areaId),
+          onTap: () =>
+              _pickAreaForOfficer(context, state, weekIso, officer, dayIndex, areaId),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
             decoration: BoxDecoration(
@@ -474,11 +611,16 @@ class _RosterPageState extends State<RosterPage> {
     );
   }
 
-  Widget _buildMobileWeeklyRosterList(BuildContext context, AppState state) {
+  Widget _buildMobileWeeklyRosterList(
+    BuildContext context,
+    AppState state,
+    String weekIso,
+  ) {
     final q = _search.trim().toLowerCase();
     final officers = state.officers.where((o) {
       if (q.isEmpty) return true;
-      final area = state.areaById(state.rosterAreaId(_viewingDayIndex, o.id));
+      final area =
+          state.areaById(state.rosterAreaIdForWeek(weekIso, _viewingDayIndex, o.id));
       return o.name.toLowerCase().contains(q) ||
           o.employeeNo.toLowerCase().contains(q) ||
           (area?.name.toLowerCase().contains(q) ?? false) ||
@@ -491,7 +633,7 @@ class _RosterPageState extends State<RosterPage> {
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final officer = officers[index];
-        final areaId = state.rosterAreaId(_viewingDayIndex, officer.id);
+        final areaId = state.rosterAreaIdForWeek(weekIso, _viewingDayIndex, officer.id);
         final area = state.areaById(areaId);
         final estKm = area == null ? null : officer.estimateDailyKm(area);
 
@@ -531,8 +673,14 @@ class _RosterPageState extends State<RosterPage> {
               ),
             ),
             trailing: OutlinedButton(
-              onPressed: () =>
-                  _pickAreaForOfficer(context, state, officer, _viewingDayIndex, areaId),
+              onPressed: () => _pickAreaForOfficer(
+                context,
+                state,
+                weekIso,
+                officer,
+                _viewingDayIndex,
+                areaId,
+              ),
               style: OutlinedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -598,11 +746,13 @@ class _RosterPageState extends State<RosterPage> {
   Future<void> _pickAreaForOfficer(
     BuildContext context,
     AppState state,
+    String weekIso,
     Officer officer,
     int dayIndex,
     String? currentAreaId,
   ) async {
     var filterText = '';
+    final dateStr = WeekDateUtils.isoDateForWeekDay(weekIso, dayIndex);
     final selected = await showDialog<String?>(
       context: context,
       builder: (context) {
@@ -618,7 +768,7 @@ class _RosterPageState extends State<RosterPage> {
 
             return AlertDialog(
               title: Text(
-                '設定 ${officer.name} 的${MockDataSeed.weekdayLabels[dayIndex]}區域',
+                '設定 ${officer.name} 的 $dateStr（${MockDataSeed.weekdayLabels[dayIndex]}）區域',
               ),
               content: SizedBox(
                 width: 440,
@@ -676,9 +826,9 @@ class _RosterPageState extends State<RosterPage> {
 
     if (selected == null) return;
     if (selected == '__OFF__') {
-      state.setRosterArea(dayIndex, officer.id, null);
+      state.setRosterAreaForWeek(weekIso, dayIndex, officer.id, null);
     } else {
-      state.setRosterArea(dayIndex, officer.id, selected);
+      state.setRosterAreaForWeek(weekIso, dayIndex, officer.id, selected);
     }
   }
 

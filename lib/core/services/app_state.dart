@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../models/dispatch_models.dart';
+import '../models/history_models.dart';
 import '../models/officer.dart';
 import '../models/patrol_area.dart';
 import '../models/scooter.dart';
@@ -25,9 +26,13 @@ class AppState extends ChangeNotifier {
   late List<PatrolArea> _areas;
   late List<Scooter> _scooters;
   late List<Officer> _officers;
-  late Map<int, Map<String, String?>> _weeklyRoster;
+
+  /// weekStartIso ('YYYY-MM-DD' Monday) -> dayIndex (0..5) -> { officerId: areaId? }
+  late Map<String, Map<int, Map<String, String?>>> _rostersByWeek;
   late DispatchRuleConfig _ruleConfig;
+  late String _selectedWeekStartIso;
   int _selectedDayIndex = 0;
+  List<HistoryRecord> _historyRecords = [];
 
   List<DispatchAssignment> _assignments = [];
   List<String> _unassignedOfficerIds = [];
@@ -42,11 +47,15 @@ class AppState extends ChangeNotifier {
   List<Scooter> get scooters => List.unmodifiable(_scooters);
   List<Officer> get officers => List.unmodifiable(_officers);
   DispatchRuleConfig get ruleConfig => _ruleConfig;
+  String get selectedWeekStartIso => _selectedWeekStartIso;
   int get selectedDayIndex => _selectedDayIndex;
   String get selectedDayLabel => MockDataSeed.weekdayLabels[_selectedDayIndex];
+  String get selectedDateIso =>
+      WeekDateUtils.isoDateForWeekDay(_selectedWeekStartIso, _selectedDayIndex);
   List<DispatchAssignment> get assignments => List.unmodifiable(_assignments);
   List<String> get unassignedOfficerIds => List.unmodifiable(_unassignedOfficerIds);
   DateTime? get lastDispatchedAt => _lastDispatchedAt;
+  List<HistoryRecord> get historyRecords => List.unmodifiable(_historyRecords);
 
   CloudSyncConfig get cloudConfig => _cloudConfig;
   bool get isCloudConfigured => _cloudConfig.isConfigured;
@@ -54,12 +63,30 @@ class AppState extends ChangeNotifier {
   DateTime? get lastSyncedAt => _lastSyncedAt;
   String? get lastSyncMessage => _lastSyncMessage;
 
+  List<String> get availableHistoryMonths {
+    final months = _historyRecords.map((r) => r.yearMonth).where((m) => m.isNotEmpty).toSet().toList();
+    months.sort((a, b) => b.compareTo(a));
+    return months;
+  }
+
+  List<String> availableHistoryDates({String? yearMonth}) {
+    final dates = _historyRecords
+        .where((r) => yearMonth == null || yearMonth.isEmpty || r.yearMonth == yearMonth)
+        .map((r) => r.dateIso)
+        .toSet()
+        .toList();
+    dates.sort((a, b) => b.compareTo(a));
+    return dates;
+  }
+
   void _loadSeed() {
     final seed = MockDataSeed.generate();
     _areas = seed.areas;
     _scooters = seed.scooters;
     _officers = seed.officers;
-    _weeklyRoster = seed.weeklyRoster;
+    _rostersByWeek = seed.rostersByWeek;
+    _selectedWeekStartIso = seed.initialWeekStartIso;
+    _historyRecords = seed.historyRecords;
     _ruleConfig = const DispatchRuleConfig();
     _selectedDayIndex = 0;
   }
@@ -78,9 +105,11 @@ class AppState extends ChangeNotifier {
     _scooters = payload.scooters;
     _officers = payload.officers;
     _areas = payload.areas;
-    _weeklyRoster = payload.weeklyRoster;
+    _rostersByWeek = payload.rostersByWeek;
     _ruleConfig = payload.ruleConfig;
+    _selectedWeekStartIso = payload.selectedWeekStartIso;
     _selectedDayIndex = payload.selectedDayIndex;
+    _historyRecords = payload.historyRecords;
     runAutoDispatch(keepLocks: false, notify: true, persist: persist);
   }
 
@@ -92,9 +121,11 @@ class AppState extends ChangeNotifier {
           scooters: _scooters,
           officers: _officers,
           areas: _areas,
-          weeklyRoster: _weeklyRoster,
+          rostersByWeek: _rostersByWeek,
           ruleConfig: _ruleConfig,
+          selectedWeekStartIso: _selectedWeekStartIso,
           selectedDayIndex: _selectedDayIndex,
+          historyRecords: _historyRecords,
         ),
       ),
     );
@@ -130,6 +161,7 @@ class AppState extends ChangeNotifier {
       final area = areaById(a.areaId);
       final scooter = scooterById(a.scooterId);
       return {
+        'date': selectedDateIso,
         'weekday': selectedDayLabel,
         'officerNo': officer?.employeeNo ?? '',
         'officerName': officer?.name ?? '',
@@ -152,9 +184,11 @@ class AppState extends ChangeNotifier {
         scooters: _scooters,
         officers: _officers,
         areas: _areas,
-        weeklyRoster: _weeklyRoster,
+        rostersByWeek: _rostersByWeek,
         ruleConfig: _ruleConfig,
+        selectedWeekStartIso: _selectedWeekStartIso,
         selectedDayIndex: _selectedDayIndex,
+        historyRecords: _historyRecords,
       ),
       exportedAssignments: exportedAssignments,
     );
@@ -198,17 +232,34 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  String? rosterAreaId(int dayIndex, String officerId) {
-    return _weeklyRoster[dayIndex]?[officerId];
+  bool hasRosterForWeek(String weekStartIso) {
+    final weekMap = _rostersByWeek[weekStartIso];
+    if (weekMap == null) return false;
+    for (final dayMap in weekMap.values) {
+      if (dayMap.values.any((v) => v != null)) return true;
+    }
+    return false;
   }
 
-  int scheduledCountForDay(int dayIndex) {
-    final map = _weeklyRoster[dayIndex] ?? {};
+  String? rosterAreaIdForWeek(String weekStartIso, int dayIndex, String officerId) {
+    return _rostersByWeek[weekStartIso]?[dayIndex]?[officerId];
+  }
+
+  int scheduledCountForWeekDay(String weekStartIso, int dayIndex) {
+    final map = _rostersByWeek[weekStartIso]?[dayIndex] ?? {};
     var count = 0;
     for (final o in _officers) {
       if (o.isActive && map[o.id] != null) count++;
     }
     return count;
+  }
+
+  String? rosterAreaId(int dayIndex, String officerId) {
+    return rosterAreaIdForWeek(_selectedWeekStartIso, dayIndex, officerId);
+  }
+
+  int scheduledCountForDay(int dayIndex) {
+    return scheduledCountForWeekDay(_selectedWeekStartIso, dayIndex);
   }
 
   int get availableScooterCount =>
@@ -247,7 +298,7 @@ class AppState extends ChangeNotifier {
       _officers.where((o) => o.isActive && o.usesOwnScooter).length;
 
   List<DispatchSlot> get ownScooterSlotsForSelectedDay {
-    final dayMap = _weeklyRoster[_selectedDayIndex] ?? {};
+    final dayMap = _rostersByWeek[_selectedWeekStartIso]?[_selectedDayIndex] ?? {};
     final list = <DispatchSlot>[];
     for (final officer in _officers) {
       if (!officer.isActive || !officer.usesOwnScooter) continue;
@@ -273,8 +324,8 @@ class AppState extends ChangeNotifier {
         .toList();
   }
 
-  List<DispatchSlot> _buildSlotsForDay(int dayIndex) {
-    final dayMap = _weeklyRoster[dayIndex] ?? {};
+  List<DispatchSlot> _buildSlotsForDay(String weekStartIso, int dayIndex) {
+    final dayMap = _rostersByWeek[weekStartIso]?[dayIndex] ?? {};
     final slots = <DispatchSlot>[];
     for (final officer in _officers) {
       if (!officer.isActive || officer.usesOwnScooter) continue;
@@ -292,6 +343,16 @@ class AppState extends ChangeNotifier {
     return slots;
   }
 
+  void setSelectedWeek(String weekStartIso) {
+    if (_selectedWeekStartIso == weekStartIso) return;
+    _selectedWeekStartIso = weekStartIso;
+    runAutoDispatch(keepLocks: false);
+  }
+
+  void shiftSelectedWeek(int deltaWeeks) {
+    setSelectedWeek(WeekDateUtils.shiftWeek(_selectedWeekStartIso, deltaWeeks));
+  }
+
   void setSelectedDay(int dayIndex) {
     final clamped = dayIndex.clamp(0, 5);
     if (clamped == _selectedDayIndex) return;
@@ -304,7 +365,7 @@ class AppState extends ChangeNotifier {
     bool notify = true,
     bool persist = true,
   }) {
-    final slots = _buildSlotsForDay(_selectedDayIndex);
+    final slots = _buildSlotsForDay(_selectedWeekStartIso, _selectedDayIndex);
     final available =
         _scooters.where((s) => s.status == ScooterStatus.available).toList();
     final locked = keepLocks
@@ -391,10 +452,16 @@ class AppState extends ChangeNotifier {
     runAutoDispatch();
   }
 
-  void setRosterArea(int dayIndex, String officerId, String? areaId) {
-    _weeklyRoster[dayIndex] ??= {};
-    _weeklyRoster[dayIndex]![officerId] = areaId;
-    if (dayIndex == _selectedDayIndex) {
+  void setRosterAreaForWeek(
+    String weekStartIso,
+    int dayIndex,
+    String officerId,
+    String? areaId,
+  ) {
+    _rostersByWeek[weekStartIso] ??= {for (var d = 0; d < 6; d++) d: {}};
+    _rostersByWeek[weekStartIso]![dayIndex] ??= {};
+    _rostersByWeek[weekStartIso]![dayIndex]![officerId] = areaId;
+    if (weekStartIso == _selectedWeekStartIso && dayIndex == _selectedDayIndex) {
       runAutoDispatch(keepLocks: true);
     } else {
       _persistLocal();
@@ -402,12 +469,47 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void copyRosterDayToAll(int sourceDayIndex) {
-    final source = Map<String, String?>.from(_weeklyRoster[sourceDayIndex] ?? {});
+  void copyRosterDayToAllForWeek(String weekStartIso, int sourceDayIndex) {
+    _rostersByWeek[weekStartIso] ??= {for (var d = 0; d < 6; d++) d: {}};
+    final source =
+        Map<String, String?>.from(_rostersByWeek[weekStartIso]![sourceDayIndex] ?? {});
     for (var day = 0; day < 6; day++) {
-      _weeklyRoster[day] = Map<String, String?>.from(source);
+      _rostersByWeek[weekStartIso]![day] = Map<String, String?>.from(source);
     }
-    runAutoDispatch(keepLocks: false);
+    if (weekStartIso == _selectedWeekStartIso) {
+      runAutoDispatch(keepLocks: false);
+    } else {
+      _persistLocal();
+      notifyListeners();
+    }
+  }
+
+  /// Copies the entire 6-day roster from the previous week into [targetWeekStartIso].
+  /// If previous week is empty, initializes from each officer's default area.
+  void copyRosterFromPreviousWeek(String targetWeekStartIso) {
+    final prevWeekIso = WeekDateUtils.shiftWeek(targetWeekStartIso, -1);
+    final prevWeek = _rostersByWeek[prevWeekIso];
+    final nextWeek = <int, Map<String, String?>>{};
+
+    if (prevWeek != null && hasRosterForWeek(prevWeekIso)) {
+      for (var d = 0; d < 6; d++) {
+        nextWeek[d] = Map<String, String?>.from(prevWeek[d] ?? {});
+      }
+    } else {
+      for (var d = 0; d < 6; d++) {
+        nextWeek[d] = {
+          for (final o in _officers) o.id: o.isActive ? o.defaultAreaId : null,
+        };
+      }
+    }
+
+    _rostersByWeek[targetWeekStartIso] = nextWeek;
+    if (targetWeekStartIso == _selectedWeekStartIso) {
+      runAutoDispatch(keepLocks: false);
+    } else {
+      _persistLocal();
+      notifyListeners();
+    }
   }
 
   void updateArea(PatrolArea updated) {
@@ -453,9 +555,11 @@ class AppState extends ChangeNotifier {
 
   void addOfficer(Officer officer) {
     _officers = [..._officers, officer];
-    for (var day = 0; day < 6; day++) {
-      _weeklyRoster[day] ??= {};
-      _weeklyRoster[day]![officer.id] = officer.defaultAreaId;
+    for (final weekMap in _rostersByWeek.values) {
+      for (var day = 0; day < 6; day++) {
+        weekMap[day] ??= {};
+        weekMap[day]![officer.id] = officer.defaultAreaId;
+      }
     }
     _persistLocal();
     notifyListeners();
@@ -479,11 +583,78 @@ class AppState extends ChangeNotifier {
     runAutoDispatch(keepLocks: true);
   }
 
+  /// Archives the current day's dispatch & end-of-day readings into [historyRecords],
+  /// updates scooter mileages & batteries, and optionally advances to the next workday
+  /// (crossing into next week automatically after Saturday!).
   void commitEndOfDayRecords(
     List<EndOfDayRecord> records, {
     bool advanceToNextDay = true,
   }) {
     final byId = {for (final r in records) r.scooterId: r};
+    final dateIso = selectedDateIso;
+    final weekStart = _selectedWeekStartIso;
+    final dayLabel = selectedDayLabel;
+
+    // 1. Archive today's records (replacing any existing snapshot for the same date).
+    final newDayHistory = <HistoryRecord>[];
+    for (final a in _assignments) {
+      final officer = officerById(a.officerId);
+      final area = areaById(a.areaId);
+      final scooter = scooterById(a.scooterId);
+      final rec = byId[a.scooterId];
+      if (officer == null || area == null || scooter == null) continue;
+      newDayHistory.add(
+        HistoryRecord(
+          dateIso: dateIso,
+          weekStartIso: weekStart,
+          weekdayLabel: dayLabel,
+          officerId: officer.id,
+          officerNo: officer.employeeNo,
+          officerName: officer.name,
+          areaId: area.id,
+          areaCode: area.code,
+          areaName: area.name,
+          distanceKm: area.distanceFromCompanyKm,
+          scooterId: scooter.id,
+          plateNumber: scooter.plateNumber,
+          modelLabel: scooter.modelType.label,
+          estimatedDailyKm: a.estimatedDailyKm,
+          actualKm: rec?.actualKm ?? a.estimatedDailyKm,
+          endBatteryBars: rec?.remainingBatteryBars ?? scooter.batteryBars,
+        ),
+      );
+    }
+
+    for (final slot in ownScooterSlotsForSelectedDay) {
+      newDayHistory.add(
+        HistoryRecord(
+          dateIso: dateIso,
+          weekStartIso: weekStart,
+          weekdayLabel: dayLabel,
+          officerId: slot.officer.id,
+          officerNo: slot.officer.employeeNo,
+          officerName: slot.officer.name,
+          areaId: slot.area.id,
+          areaCode: slot.area.code,
+          areaName: slot.area.name,
+          distanceKm: slot.area.distanceFromCompanyKm,
+          scooterId: '',
+          plateNumber: '自備電動車',
+          modelLabel: '自備電動車',
+          estimatedDailyKm: slot.estimatedDailyKm,
+          actualKm: slot.estimatedDailyKm,
+          endBatteryBars: 0,
+          isOwnScooter: true,
+        ),
+      );
+    }
+
+    _historyRecords = [
+      ...newDayHistory,
+      ..._historyRecords.where((h) => h.dateIso != dateIso),
+    ];
+
+    // 2. Update scooters' monthly mileage, odometer, and battery bars.
     _scooters = _scooters.map((s) {
       final rec = byId[s.id];
       if (rec == null) return s;
@@ -496,8 +667,14 @@ class AppState extends ChangeNotifier {
       );
     }).toList();
 
+    // 3. Optionally advance to next workday (Sat -> next week Mon).
     if (advanceToNextDay) {
-      _selectedDayIndex = (_selectedDayIndex + 1) % 6;
+      if (_selectedDayIndex < 5) {
+        _selectedDayIndex++;
+      } else {
+        _selectedDayIndex = 0;
+        _selectedWeekStartIso = WeekDateUtils.shiftWeek(_selectedWeekStartIso, 1);
+      }
       final nextDayOfMonth =
           _ruleConfig.currentWorkingDayOfMonth < _ruleConfig.workingDaysPerMonth
               ? _ruleConfig.currentWorkingDayOfMonth + 1

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../models/history_models.dart';
 import '../models/officer.dart';
 import '../models/patrol_area.dart';
 import '../models/scooter.dart';
@@ -9,15 +10,19 @@ class SeedDataBundle {
     required this.areas,
     required this.scooters,
     required this.officers,
-    required this.weeklyRoster,
+    required this.rostersByWeek,
+    required this.initialWeekStartIso,
+    required this.historyRecords,
   });
 
   final List<PatrolArea> areas;
   final List<Scooter> scooters;
   final List<Officer> officers;
 
-  /// dayIndex (0=週一 .. 5=週六) -> { officerId: areaId (null = 休假) }
-  final Map<int, Map<String, String?>> weeklyRoster;
+  /// weekStartIso ('YYYY-MM-DD' Monday) -> dayIndex (0=週一..5=週六) -> { officerId: areaId? }
+  final Map<String, Map<int, Map<String, String?>>> rostersByWeek;
+  final String initialWeekStartIso;
+  final List<HistoryRecord> historyRecords;
 }
 
 class MockDataSeed {
@@ -30,17 +35,37 @@ class MockDataSeed {
     '週六',
   ];
 
-  static SeedDataBundle generate() {
+  static SeedDataBundle generate({DateTime? referenceDate}) {
+    final now = referenceDate ?? DateTime.now();
+    final thisWeekMon = WeekDateUtils.activeWorkWeekMonday(now);
+    final thisWeekIso = WeekDateUtils.toIsoDate(thisWeekMon);
+    final prevWeekIso = WeekDateUtils.shiftWeek(thisWeekIso, -1);
+    final nextWeekIso = WeekDateUtils.shiftWeek(thisWeekIso, 1);
+
     final areas = _generateAreas();
     final scooters = _generateScooters();
     final officers = _generateOfficers(areas);
-    final roster = _generateWeeklyRoster(officers, areas);
+
+    final rostersByWeek = <String, Map<int, Map<String, String?>>>{
+      prevWeekIso: _generateSingleWeekRoster(officers, areas, weekSeedShift: 0),
+      thisWeekIso: _generateSingleWeekRoster(officers, areas, weekSeedShift: 2),
+      nextWeekIso: _generateSingleWeekRoster(officers, areas, weekSeedShift: 4),
+    };
+
+    final history = _generateSampleHistory(
+      now: now,
+      officers: officers,
+      areas: areas,
+      scooters: scooters,
+    );
 
     return SeedDataBundle(
       areas: areas,
       scooters: scooters,
       officers: officers,
-      weeklyRoster: roster,
+      rostersByWeek: rostersByWeek,
+      initialWeekStartIso: thisWeekIso,
+      historyRecords: history,
     );
   }
 
@@ -208,25 +233,27 @@ class MockDataSeed {
     });
   }
 
-  /// Generates a 6-day weekly roster (Mon..Sat).
-  static Map<int, Map<String, String?>> _generateWeeklyRoster(
+  /// Generates a 6-day weekly roster (Mon..Sat) with optional week shift.
+  static Map<int, Map<String, String?>> _generateSingleWeekRoster(
     List<Officer> officers,
-    List<PatrolArea> areas,
-  ) {
+    List<PatrolArea> areas, {
+    int weekSeedShift = 0,
+  }) {
     final roster = <int, Map<String, String?>>{};
     for (var day = 0; day < 6; day++) {
       final dayMap = <String, String?>{};
-      final shiftOffset = day == 0
-          ? 0
-          : day == 1
+      final shiftOffset = weekSeedShift +
+          (day == 0
               ? 0
-              : day == 2
-                  ? 3
-                  : day == 3
+              : day == 1
+                  ? 0
+                  : day == 2
                       ? 3
-                      : day == 4
-                          ? 7
-                          : 10;
+                      : day == 3
+                          ? 3
+                          : day == 4
+                              ? 7
+                              : 10);
       for (var i = 0; i < officers.length; i++) {
         final area = areas[(i + shiftOffset) % areas.length];
         dayMap[officers[i].id] = area.id;
@@ -234,5 +261,110 @@ class MockDataSeed {
       roster[day] = dayMap;
     }
     return roster;
+  }
+
+  /// Generates realistic historical records across last week, last month, and two months ago
+  /// so management can immediately test multi-month & past-week background lookup.
+  static List<HistoryRecord> _generateSampleHistory({
+    required DateTime now,
+    required List<Officer> officers,
+    required List<PatrolArea> areas,
+    required List<Scooter> scooters,
+  }) {
+    final rng = math.Random(20261206);
+    final baseMon = WeekDateUtils.activeWorkWeekMonday(now);
+
+    // 6 representative sample workdays across:
+    // - 上週 (last week Mon & Fri)
+    // - 上個月 (1 month ago: 2 workdays)
+    // - 上上個月 (2 months ago: 2 workdays)
+    final prevMonth1 = DateTime(now.year, now.month - 1, 10);
+    final prevMonth2 = DateTime(now.year, now.month - 1, 20);
+    final twoMonthsAgo1 = DateTime(now.year, now.month - 2, 12);
+    final twoMonthsAgo2 = DateTime(now.year, now.month - 2, 22);
+
+    DateTime normalizeToWorkday(DateTime d) =>
+        d.weekday == DateTime.sunday ? d.add(const Duration(days: 1)) : d;
+
+    final sampleDates = <DateTime>[
+      baseMon.subtract(const Duration(days: 3)), // 上週五
+      baseMon.subtract(const Duration(days: 7)), // 上週一
+      normalizeToWorkday(prevMonth2),
+      normalizeToWorkday(prevMonth1),
+      normalizeToWorkday(twoMonthsAgo2),
+      normalizeToWorkday(twoMonthsAgo1),
+    ];
+
+    final records = <HistoryRecord>[];
+    for (var dIdx = 0; dIdx < sampleDates.length; dIdx++) {
+      final date = sampleDates[dIdx];
+      final dateIso = WeekDateUtils.toIsoDate(date);
+      final weekStartIso = WeekDateUtils.toIsoDate(
+        date.subtract(Duration(days: date.weekday - 1)),
+      );
+      final weekdayLabel = weekdayLabels[(date.weekday - 1).clamp(0, 5)];
+
+      var scooterCursor = dIdx * 3;
+      for (var i = 0; i < officers.length; i++) {
+        final officer = officers[i];
+        final area = areas[(i + dIdx * 4) % areas.length];
+        final estKm = officer.estimateDailyKm(area);
+        final jitter = (rng.nextDouble() - 0.5) * 6.0;
+        final actualKm =
+            double.parse((estKm + jitter).clamp(14.0, 88.0).toStringAsFixed(1));
+
+        if (officer.usesOwnScooter) {
+          records.add(
+            HistoryRecord(
+              dateIso: dateIso,
+              weekStartIso: weekStartIso,
+              weekdayLabel: weekdayLabel,
+              officerId: officer.id,
+              officerNo: officer.employeeNo,
+              officerName: officer.name,
+              areaId: area.id,
+              areaCode: area.code,
+              areaName: area.name,
+              distanceKm: area.distanceFromCompanyKm,
+              scooterId: '',
+              plateNumber: '自備電動車',
+              modelLabel: '自備電動車',
+              estimatedDailyKm: estKm,
+              actualKm: actualKm,
+              endBatteryBars: 0,
+              isOwnScooter: true,
+            ),
+          );
+        } else {
+          final scooter = scooters[scooterCursor % scooters.length];
+          scooterCursor++;
+          final endBars = scooter.modelType.isCompanyBattery
+              ? 4 + rng.nextInt(2)
+              : 2 + rng.nextInt(4);
+          records.add(
+            HistoryRecord(
+              dateIso: dateIso,
+              weekStartIso: weekStartIso,
+              weekdayLabel: weekdayLabel,
+              officerId: officer.id,
+              officerNo: officer.employeeNo,
+              officerName: officer.name,
+              areaId: area.id,
+              areaCode: area.code,
+              areaName: area.name,
+              distanceKm: area.distanceFromCompanyKm,
+              scooterId: scooter.id,
+              plateNumber: scooter.plateNumber,
+              modelLabel: scooter.modelType.label,
+              estimatedDailyKm: estKm,
+              actualKm: actualKm,
+              endBatteryBars: endBars,
+            ),
+          );
+        }
+      }
+    }
+
+    return records;
   }
 }

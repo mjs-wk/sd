@@ -37,6 +37,8 @@ void main() {
       expect(state.assignments.length, 46);
       expect(state.standbyScooters.length, 8);
       expect(state.warningAssignmentCount, 0);
+      expect(state.availableHistoryMonths.length, greaterThanOrEqualTo(2));
+      expect(state.historyRecords.length, greaterThanOrEqualTo(200));
 
       for (final a in state.assignments) {
         final scooter = state.scooterById(a.scooterId)!;
@@ -134,7 +136,7 @@ void main() {
 
     await tester.tap(find.text('區域排班'));
     await tester.pumpAndSettle();
-    expect(find.text('下週 6 天排班'), findsOneWidget);
+    expect(find.text('多週 6 天排班'), findsOneWidget);
 
     await tester.tap(find.text('機車管理'));
     await tester.pumpAndSettle();
@@ -143,6 +145,10 @@ void main() {
     await tester.tap(find.text('人員管理'));
     await tester.pumpAndSettle();
     expect(find.text('新增人員'), findsOneWidget);
+
+    await tester.tap(find.text('歷史查詢'));
+    await tester.pumpAndSettle();
+    expect(find.text('每日配車與收班明細'), findsOneWidget);
   });
 
   testWidgets('Desktop console layout renders sidebar and tables cleanly', (WidgetTester tester) async {
@@ -157,9 +163,9 @@ void main() {
     expect(find.text('試算表同步設定'), findsOneWidget);
     expect(find.text('開單員 / 習慣'), findsOneWidget);
 
-    await tester.tap(find.text('週六天區域排班'));
+    await tester.tap(find.text('多週區域排班'));
     await tester.pumpAndSettle();
-    expect(find.text('下週 6 天矩陣排班表'), findsOneWidget);
+    expect(find.text('多週 6 天矩陣排班表'), findsOneWidget);
 
     await tester.tap(find.text('機車車隊管理'));
     await tester.pumpAndSettle();
@@ -168,5 +174,9 @@ void main() {
     await tester.tap(find.text('開單人員管理'));
     await tester.pumpAndSettle();
     expect(find.text('騎行習慣 / 里程係數'), findsOneWidget);
+
+    await tester.tap(find.text('歷史紀錄查詢'));
+    await tester.pumpAndSettle();
+    expect(find.text('月度車輛里程報表'), findsOneWidget);
   });
 }

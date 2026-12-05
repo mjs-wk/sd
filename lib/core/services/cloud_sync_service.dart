@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/dispatch_models.dart';
+import '../models/history_models.dart';
 import '../models/officer.dart';
 import '../models/patrol_area.dart';
 import '../models/scooter.dart';
@@ -25,17 +26,21 @@ class SyncPayload {
     required this.scooters,
     required this.officers,
     required this.areas,
-    required this.weeklyRoster,
+    required this.rostersByWeek,
     required this.ruleConfig,
+    required this.selectedWeekStartIso,
     required this.selectedDayIndex,
+    required this.historyRecords,
   });
 
   final List<Scooter> scooters;
   final List<Officer> officers;
   final List<PatrolArea> areas;
-  final Map<int, Map<String, String?>> weeklyRoster;
+  final Map<String, Map<int, Map<String, String?>>> rostersByWeek;
   final DispatchRuleConfig ruleConfig;
+  final String selectedWeekStartIso;
   final int selectedDayIndex;
+  final List<HistoryRecord> historyRecords;
 }
 
 class CloudSyncResult {
@@ -53,7 +58,7 @@ class CloudSyncResult {
 }
 
 class CloudSyncService {
-  static const String _kLocalStateKey = 'scooter_dispatch_state_v3';
+  static const String _kLocalStateKey = 'scooter_dispatch_state_v4';
   static const String _kCloudUrlKey = 'scooter_dispatch_cloud_url';
   static const String _kCloudTokenKey = 'scooter_dispatch_cloud_token';
 
@@ -74,9 +79,7 @@ class CloudSyncService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kCloudUrlKey, config.scriptUrl.trim());
       await prefs.setString(_kCloudTokenKey, config.accessToken.trim());
-    } catch (_) {
-      // Ignore in test environments without platform channels
-    }
+    } catch (_) {}
   }
 
   static Future<void> saveLocal(SyncPayload payload) async {
@@ -84,9 +87,7 @@ class CloudSyncService {
       final prefs = await SharedPreferences.getInstance();
       final jsonStr = jsonEncode(_encodeData(payload));
       await prefs.setString(_kLocalStateKey, jsonStr);
-    } catch (_) {
-      // Ignore in test environments
-    }
+    } catch (_) {}
   }
 
   static Future<SyncPayload?> loadLocal() async {
@@ -125,7 +126,7 @@ class CloudSyncService {
         },
       );
 
-      final response = await http.get(uri).timeout(const Duration(seconds: 20));
+      final response = await http.get(uri).timeout(const Duration(seconds: 25));
       if (response.statusCode != 200) {
         return CloudSyncResult(
           ok: false,
@@ -153,7 +154,8 @@ class CloudSyncService {
       final payload = _decodeData(data);
       return CloudSyncResult(
         ok: true,
-        message: '已成功從 Google 試算表載入最新資料',
+        message:
+            '已從 Google 試算表載入（含 ${payload.rostersByWeek.length} 週排班、${payload.historyRecords.length} 筆歷史紀錄）',
         payload: payload,
       );
     } catch (e) {
@@ -186,14 +188,13 @@ class CloudSyncService {
         },
       };
 
-      // Use text/plain to avoid CORS preflight OPTIONS on Google Apps Script.
       final response = await http
           .post(
             uri,
             headers: const {'Content-Type': 'text/plain;charset=utf-8'},
             body: jsonEncode(bodyMap),
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(const Duration(seconds: 30));
 
       if (response.statusCode != 200 && response.statusCode != 302) {
         return CloudSyncResult(
@@ -214,7 +215,7 @@ class CloudSyncService {
 
       return const CloudSyncResult(
         ok: true,
-        message: '已成功同步寫回 Google 試算表（含最新配車結果分頁）',
+        message: '已成功同步寫回 Google 試算表（含多週排班與歷史紀錄分頁）',
       );
     } catch (e) {
       return CloudSyncResult(
@@ -228,15 +229,20 @@ class CloudSyncService {
     final officerNames = {for (final o in payload.officers) o.id: o.name};
     final rosterRows = <Map<String, dynamic>>[];
 
-    for (final o in payload.officers) {
-      final row = <String, dynamic>{
-        'officerId': o.id,
-        'officerName': officerNames[o.id] ?? '',
-      };
-      for (var d = 0; d < 6; d++) {
-        row['day$d'] = payload.weeklyRoster[d]?[o.id] ?? '';
+    final sortedWeeks = payload.rostersByWeek.keys.toList()..sort();
+    for (final weekStart in sortedWeeks) {
+      final weekMap = payload.rostersByWeek[weekStart] ?? {};
+      for (final o in payload.officers) {
+        final row = <String, dynamic>{
+          'weekStart': weekStart,
+          'officerId': o.id,
+          'officerName': officerNames[o.id] ?? '',
+        };
+        for (var d = 0; d < 6; d++) {
+          row['day$d'] = weekMap[d]?[o.id] ?? '';
+        }
+        rosterRows.add(row);
       }
-      rosterRows.add(row);
     }
 
     return {
@@ -289,8 +295,10 @@ class CloudSyncService {
             payload.ruleConfig.restrictedLowBatteryThreshold,
         'restrictedLowBatteryMaxDistanceKm':
             payload.ruleConfig.restrictedLowBatteryMaxDistanceKm,
+        'selectedWeekStartIso': payload.selectedWeekStartIso,
         'selectedDayIndex': payload.selectedDayIndex,
       },
+      'history': payload.historyRecords.map((h) => h.toMap()).toList(),
     };
   }
 
@@ -312,6 +320,9 @@ class CloudSyncService {
       if (s == 'false' || s == '0' || s == 'no') return false;
       return fallback;
     }
+
+    final defaultWeekIso =
+        WeekDateUtils.toIsoDate(WeekDateUtils.activeWorkWeekMonday(DateTime.now()));
 
     final scootersRaw = (map['scooters'] as List<dynamic>? ?? []);
     final scooters = scootersRaw.map((e) {
@@ -362,23 +373,25 @@ class CloudSyncService {
         employeeNo: m['employeeNo']?.toString() ?? '',
         name: m['name']?.toString() ?? '',
         mileageFactor: asDouble(m['mileageFactor'], 1.0),
-        defaultAreaId: m['defaultAreaId']?.toString() ?? (areas.isNotEmpty ? areas.first.id : ''),
+        defaultAreaId:
+            m['defaultAreaId']?.toString() ?? (areas.isNotEmpty ? areas.first.id : ''),
         isActive: asBool(m['isActive'], true),
         usesOwnScooter: asBool(m['usesOwnScooter'], false),
       );
     }).toList();
 
-    final roster = <int, Map<String, String?>>{
-      for (var d = 0; d < 6; d++) d: {},
-    };
+    final rostersByWeek = <String, Map<int, Map<String, String?>>>{};
     final rosterRaw = (map['roster'] as List<dynamic>? ?? []);
     for (final e in rosterRaw) {
       final m = Map<String, dynamic>.from(e as Map);
       final oid = m['officerId']?.toString() ?? '';
       if (oid.isEmpty) continue;
+      final weekRaw = m['weekStart']?.toString().trim() ?? '';
+      final weekKey = weekRaw.isEmpty ? defaultWeekIso : weekRaw;
+      rostersByWeek[weekKey] ??= {for (var d = 0; d < 6; d++) d: {}};
       for (var d = 0; d < 6; d++) {
         final rawArea = m['day$d']?.toString().trim() ?? '';
-        roster[d]![oid] = rawArea.isEmpty ? null : rawArea;
+        rostersByWeek[weekKey]![d]![oid] = rawArea.isEmpty ? null : rawArea;
       }
     }
 
@@ -391,15 +404,26 @@ class CloudSyncService {
       restrictedLowBatteryMaxDistanceKm:
           asDouble(cfgMap['restrictedLowBatteryMaxDistanceKm'], 3.5),
     );
+    final selectedWeekRaw = cfgMap['selectedWeekStartIso']?.toString().trim() ?? '';
+    final selectedWeekStartIso =
+        selectedWeekRaw.isEmpty ? defaultWeekIso : selectedWeekRaw;
     final selectedDayIndex = asInt(cfgMap['selectedDayIndex'], 0).clamp(0, 5);
+
+    final historyRaw = (map['history'] as List<dynamic>? ?? []);
+    final historyRecords = historyRaw
+        .map((e) => HistoryRecord.fromMap(Map<String, dynamic>.from(e as Map)))
+        .where((h) => h.dateIso.isNotEmpty)
+        .toList();
 
     return SyncPayload(
       scooters: scooters,
       officers: officers,
       areas: areas,
-      weeklyRoster: roster,
+      rostersByWeek: rostersByWeek,
       ruleConfig: ruleConfig,
+      selectedWeekStartIso: selectedWeekStartIso,
       selectedDayIndex: selectedDayIndex,
+      historyRecords: historyRecords,
     );
   }
 }

@@ -101,7 +101,7 @@ class _EndOfDaySheetState extends State<EndOfDaySheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '收班登錄實際里程與剩餘電量（${state.selectedDayLabel}）',
+                          '收班登錄實際里程與剩餘電量（${state.selectedDateIso} ${state.selectedDayLabel}）',
                           style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
@@ -109,7 +109,7 @@ class _EndOfDaySheetState extends State<EndOfDaySheet> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '儲存後將累加各車本月里程、更新隔天排車所依據的電量格數',
+                          '儲存後將自動歸檔至「歷史紀錄查詢」、累加本月里程，並更新隔天排車電量',
                           style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                         ),
                       ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/dispatch_models.dart';
+import '../../../core/models/history_models.dart';
 import '../../../core/models/scooter.dart';
 import '../../../core/services/app_state.dart';
 import '../../../core/services/mock_data_seed.dart';
@@ -145,53 +146,91 @@ class _DispatchPageState extends State<DispatchPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Row 1: Weekday selector + Primary Action Buttons (combined on Desktop!)
+          // Row 1: Week selector + Weekday selector + Primary Action Buttons
           if (isDesktop)
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
-                  '排車目標班次：',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: '上一週',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => state.shiftSelectedWeek(-1),
+                        icon: const Icon(Icons.chevron_left, size: 18),
+                      ),
+                      Text(
+                        '${WeekDateUtils.shortMonthDay(WeekDateUtils.parseIsoDate(state.selectedWeekStartIso))}–${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(state.selectedWeekStartIso, 5))} (${WeekDateUtils.relativeWeekBadge(state.selectedWeekStartIso, DateTime.now())})',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: '下一週',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => state.shiftSelectedWeek(1),
+                        icon: const Icon(Icons.chevron_right, size: 18),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 6),
-                for (var i = 0; i < MockDataSeed.weekdayLabels.length; i++) ...[
+                for (var i = 0; i < MockDataSeed.weekdayLabels.length; i++)
                   SelectablePill(
-                    label: MockDataSeed.weekdayLabels[i],
+                    label:
+                        '${MockDataSeed.weekdayLabels[i]} ${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(state.selectedWeekStartIso, i))}',
                     selected: state.selectedDayIndex == i,
                     onTap: () => state.setSelectedDay(i),
                   ),
-                  const SizedBox(width: 6),
-                ],
-                const Spacer(),
                 _buildActionButtons(context, state, config),
               ],
             )
           else ...[
             Row(
               children: [
-                const Text(
-                  '排車目標班次：',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                IconButton(
+                  tooltip: '上一週',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => state.shiftSelectedWeek(-1),
+                  icon: const Icon(Icons.chevron_left, size: 18),
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: List.generate(MockDataSeed.weekdayLabels.length, (i) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: SelectablePill(
-                            label: MockDataSeed.weekdayLabels[i],
-                            selected: state.selectedDayIndex == i,
-                            onTap: () => state.setSelectedDay(i),
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
+                Text(
+                  '${WeekDateUtils.formatWeekRange(state.selectedWeekStartIso)} · ${WeekDateUtils.relativeWeekBadge(state.selectedWeekStartIso, DateTime.now())}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                IconButton(
+                  tooltip: '下一週',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => state.shiftSelectedWeek(1),
+                  icon: const Icon(Icons.chevron_right, size: 18),
                 ),
               ],
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(MockDataSeed.weekdayLabels.length, (i) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: SelectablePill(
+                      label:
+                          '${MockDataSeed.weekdayLabels[i]} ${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(state.selectedWeekStartIso, i))}',
+                      selected: state.selectedDayIndex == i,
+                      onTap: () => state.setSelectedDay(i),
+                    ),
+                  );
+                }),
+              ),
             ),
           ],
           const SizedBox(height: 10),
