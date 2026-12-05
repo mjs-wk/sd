@@ -25,6 +25,7 @@ class _OfficersPageState extends State<OfficersPage> {
     }).toList();
 
     final activeCount = state.officers.where((o) => o.isActive).length;
+    final ownCount = state.officers.where((o) => o.usesOwnScooter).length;
     final highCount = state.officers.where((o) => o.mileageFactor >= 1.10).length;
     final lowCount = state.officers.where((o) => o.mileageFactor <= 0.92).length;
 
@@ -66,7 +67,7 @@ class _OfficersPageState extends State<OfficersPage> {
                           ),
                           const SizedBox(width: 14),
                           Text(
-                            '共 ${state.officers.length} 人（在勤 $activeCount 人）· 省里程型 $lowCount 人 / 高里程型 $highCount 人',
+                            '共 ${state.officers.length} 人（在勤 $activeCount 人 · 自備電動車 $ownCount 人）· 省里程型 $lowCount 人 / 高里程型 $highCount 人',
                             style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
                           ),
                           const Spacer(),
@@ -81,7 +82,7 @@ class _OfficersPageState extends State<OfficersPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '共 ${state.officers.length} 人（在勤 $activeCount 人）· 省里程型 $lowCount 人 / 高里程型 $highCount 人',
+                            '共 ${state.officers.length} 人（在勤 $activeCount 人 · 自備電動車 $ownCount 人）· 省里程型 $lowCount 人 / 高里程型 $highCount 人',
                             style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                           ),
                           const SizedBox(height: 8),
@@ -133,7 +134,7 @@ class _OfficersPageState extends State<OfficersPage> {
               child: const Row(
                 children: [
                   SizedBox(width: 90, child: Text('工號', style: _offThStyle)),
-                  SizedBox(width: 130, child: Text('姓名', style: _offThStyle)),
+                  SizedBox(width: 140, child: Text('姓名 / 配車方式', style: _offThStyle)),
                   Expanded(flex: 16, child: Text('騎行習慣 / 里程係數', style: _offThStyle)),
                   Expanded(flex: 24, child: Text('預設常駐區域', style: _offThStyle)),
                   Expanded(flex: 14, child: Text('常駐預估日里程', style: _offThStyle)),
@@ -178,13 +179,38 @@ class _OfficersPageState extends State<OfficersPage> {
                           ),
                         ),
                         SizedBox(
-                          width: 130,
-                          child: Text(
-                            o.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
-                            ),
+                          width: 140,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                o.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              if (o.usesOwnScooter)
+                                Container(
+                                  margin: const EdgeInsets.only(top: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: const Text(
+                                    '自備電動車',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFB45309),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         Expanded(
@@ -308,6 +334,22 @@ class _OfficersPageState extends State<OfficersPage> {
                     fontSize: 14.5,
                   ),
                 ),
+                if (o.usesOwnScooter)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      '自備電動車',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
@@ -366,6 +408,7 @@ class _OfficersPageState extends State<OfficersPage> {
     );
     var factor = existing?.mileageFactor ?? 1.0;
     var defaultAreaId = existing?.defaultAreaId ?? state.areas.first.id;
+    var usesOwnScooter = existing?.usesOwnScooter ?? false;
 
     final result = await showDialog<Officer>(
       context: context,
@@ -423,6 +466,20 @@ class _OfficersPageState extends State<OfficersPage> {
                         if (v != null) setModalState(() => defaultAreaId = v);
                       },
                     ),
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        '騎自備電動車（不佔用公司機車）',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        '開啟後仍會參與區域排班，但不列入每日公司車自動配對',
+                        style: TextStyle(fontSize: 11.5),
+                      ),
+                      value: usesOwnScooter,
+                      onChanged: (v) => setModalState(() => usesOwnScooter = v),
+                    ),
                   ],
                 ),
               ),
@@ -446,6 +503,7 @@ class _OfficersPageState extends State<OfficersPage> {
                         mileageFactor: factor,
                         defaultAreaId: defaultAreaId,
                         isActive: existing?.isActive ?? true,
+                        usesOwnScooter: usesOwnScooter,
                       ),
                     );
                   },

@@ -51,7 +51,7 @@ class DispatchEngine {
         scooter.batteryBars <= config.restrictedLowBatteryThreshold &&
         slot.area.distanceFromCompanyKm > config.restrictedLowBatteryMaxDistanceKm) {
       warnings.add(
-        '受限車型僅剩 ${scooter.batteryBars} 格電（10:00 前無法換電），路段距公司 ${slot.area.distanceFromCompanyKm.toStringAsFixed(1)} km 超出 ${config.restrictedLowBatteryMaxDistanceKm.toStringAsFixed(1)} km 上限',
+        'GO 新車型僅剩 ${scooter.batteryBars} 格電（10:00 前無法換電），路段距公司 ${slot.area.distanceFromCompanyKm.toStringAsFixed(1)} km 超出 ${config.restrictedLowBatteryMaxDistanceKm.toStringAsFixed(1)} km 上限',
       );
     }
 
@@ -65,16 +65,16 @@ class DispatchEngine {
       if (scooter.batteryBars <= config.restrictedLowBatteryThreshold) {
         if (slot.area.distanceFromCompanyKm <= config.restrictedLowBatteryMaxDistanceKm) {
           reasons.add(
-            '受限車 ${scooter.batteryBars} 格 → 近距 ${slot.area.distanceFromCompanyKm.toStringAsFixed(1)}km',
+            'GO ${scooter.batteryBars} 格 → 近距 ${slot.area.distanceFromCompanyKm.toStringAsFixed(1)}km',
           );
         } else {
-          reasons.add('受限車低電被迫配遠距（近區不足）');
+          reasons.add('GO 低電被迫配遠距（近區不足）');
         }
       } else {
-        reasons.add('受限車高電 ${scooter.batteryBars} 格可勝任');
+        reasons.add('GO 高電 ${scooter.batteryBars} 格可勝任');
       }
     } else {
-      reasons.add('${scooter.modelType.shortLabel} 隨時可換電');
+      reasons.add('${scooter.modelType.shortLabel} 車型隨時可換電');
     }
 
     final diffFromAvg = projectedKm - fleetAvgProjectedKm;

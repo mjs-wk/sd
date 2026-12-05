@@ -1,21 +1,24 @@
 enum ScooterModelType {
-  standardA,
-  standardB,
-  restrictedNew;
+  modelE,
+  modelHong,
+  modelGo,
+  modelHua;
 
   String get label => switch (this) {
-        ScooterModelType.standardA => '常規車型 A',
-        ScooterModelType.standardB => '常規車型 B',
-        ScooterModelType.restrictedNew => '新購受限車型 C',
+        ScooterModelType.modelE => 'E 車型',
+        ScooterModelType.modelHong => '宏 車型',
+        ScooterModelType.modelGo => 'GO 新車型',
+        ScooterModelType.modelHua => '華 車型',
       };
 
   String get shortLabel => switch (this) {
-        ScooterModelType.standardA => '常規 A',
-        ScooterModelType.standardB => '常規 B',
-        ScooterModelType.restrictedNew => '受限 C',
+        ScooterModelType.modelE => 'E',
+        ScooterModelType.modelHong => '宏',
+        ScooterModelType.modelGo => 'GO',
+        ScooterModelType.modelHua => '華',
       };
 
-  bool get isSwapRestricted => this == ScooterModelType.restrictedNew;
+  bool get isSwapRestricted => this == ScooterModelType.modelGo;
 
   String get swapWindowText => isSwapRestricted ? '僅 10:00–16:00 換電' : '全時段隨時換電';
 }

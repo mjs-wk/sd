@@ -148,7 +148,7 @@ function doPost(e) {
       _writeObjectsToSheet(
         ss,
         SHEET_NAMES.officers,
-        ['id', 'employeeNo', 'name', 'mileageFactor', 'defaultAreaId', 'isActive'],
+        ['id', 'employeeNo', 'name', 'mileageFactor', 'defaultAreaId', 'isActive', 'usesOwnScooter'],
         data.officers
       );
     }

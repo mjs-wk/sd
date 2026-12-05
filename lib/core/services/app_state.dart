@@ -243,11 +243,41 @@ class AppState extends ChangeNotifier {
     return math.sqrt(variance);
   }
 
+  int get ownScooterOfficerCount =>
+      _officers.where((o) => o.isActive && o.usesOwnScooter).length;
+
+  List<DispatchSlot> get ownScooterSlotsForSelectedDay {
+    final dayMap = _weeklyRoster[_selectedDayIndex] ?? {};
+    final list = <DispatchSlot>[];
+    for (final officer in _officers) {
+      if (!officer.isActive || !officer.usesOwnScooter) continue;
+      final area = areaById(dayMap[officer.id]);
+      if (area == null) continue;
+      list.add(
+        DispatchSlot(
+          officer: officer,
+          area: area,
+          estimatedDailyKm: officer.estimateDailyKm(area),
+        ),
+      );
+    }
+    return list;
+  }
+
+  List<Scooter> get standbyScooters {
+    final assignedIds = {for (final a in _assignments) a.scooterId};
+    return _scooters
+        .where(
+          (s) => s.status == ScooterStatus.available && !assignedIds.contains(s.id),
+        )
+        .toList();
+  }
+
   List<DispatchSlot> _buildSlotsForDay(int dayIndex) {
     final dayMap = _weeklyRoster[dayIndex] ?? {};
     final slots = <DispatchSlot>[];
     for (final officer in _officers) {
-      if (!officer.isActive) continue;
+      if (!officer.isActive || officer.usesOwnScooter) continue;
       final areaId = dayMap[officer.id];
       final area = areaById(areaId);
       if (area == null) continue;
@@ -434,6 +464,17 @@ class AppState extends ChangeNotifier {
   void toggleOfficerActive(String officerId) {
     _officers = _officers
         .map((o) => o.id == officerId ? o.copyWith(isActive: !o.isActive) : o)
+        .toList();
+    runAutoDispatch(keepLocks: true);
+  }
+
+  void toggleOfficerOwnScooter(String officerId) {
+    _officers = _officers
+        .map(
+          (o) => o.id == officerId
+              ? o.copyWith(usesOwnScooter: !o.usesOwnScooter)
+              : o,
+        )
         .toList();
     runAutoDispatch(keepLocks: true);
   }

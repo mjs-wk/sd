@@ -8,6 +8,7 @@ class Officer {
     required this.mileageFactor,
     required this.defaultAreaId,
     this.isActive = true,
+    this.usesOwnScooter = false,
   });
 
   final String id;
@@ -19,6 +20,9 @@ class Officer {
 
   final String defaultAreaId;
   final bool isActive;
+
+  /// True if this officer rides their own personal e-scooter (does not need a company scooter).
+  final bool usesOwnScooter;
 
   String get habitLabel {
     if (mileageFactor <= 0.92) return '省里程';
@@ -40,6 +44,7 @@ class Officer {
     double? mileageFactor,
     String? defaultAreaId,
     bool? isActive,
+    bool? usesOwnScooter,
   }) {
     return Officer(
       id: id ?? this.id,
@@ -48,6 +53,7 @@ class Officer {
       mileageFactor: (mileageFactor ?? this.mileageFactor).clamp(0.6, 1.6),
       defaultAreaId: defaultAreaId ?? this.defaultAreaId,
       isActive: isActive ?? this.isActive,
+      usesOwnScooter: usesOwnScooter ?? this.usesOwnScooter,
     );
   }
 }

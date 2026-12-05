@@ -354,7 +354,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          '據點：${state.ruleConfig.companyAddress} · 第 ${state.ruleConfig.currentWorkingDayOfMonth}/${state.ruleConfig.workingDaysPerMonth} 工作日 · 受限車 C 10:00–16:00 換電',
+                          '據點：${state.ruleConfig.companyAddress} · 第 ${state.ruleConfig.currentWorkingDayOfMonth}/${state.ruleConfig.workingDaysPerMonth} 工作日 · GO 新車型 10:00–16:00 換電',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey.shade700,

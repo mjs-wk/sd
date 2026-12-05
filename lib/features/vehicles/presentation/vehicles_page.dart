@@ -42,12 +42,14 @@ class _VehiclesPageState extends State<VehiclesPage> {
         list.sort((a, b) => b.monthlyMileageKm.compareTo(a.monthlyMileageKm));
     }
 
-    final countA =
-        state.scooters.where((s) => s.modelType == ScooterModelType.standardA).length;
-    final countB =
-        state.scooters.where((s) => s.modelType == ScooterModelType.standardB).length;
-    final countC =
-        state.scooters.where((s) => s.modelType == ScooterModelType.restrictedNew).length;
+    final countE =
+        state.scooters.where((s) => s.modelType == ScooterModelType.modelE).length;
+    final countHong =
+        state.scooters.where((s) => s.modelType == ScooterModelType.modelHong).length;
+    final countGo =
+        state.scooters.where((s) => s.modelType == ScooterModelType.modelGo).length;
+    final countHua =
+        state.scooters.where((s) => s.modelType == ScooterModelType.modelHua).length;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -79,7 +81,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            '共 ${state.scooters.length} 台（可用 ${state.availableScooterCount} 台）· 常規A $countA / 常規B $countB / 受限C $countC · 點擊格數可直接調整電量',
+                            '共 ${state.scooters.length} 台（可用 ${state.availableScooterCount} 台）· E $countE / 宏 $countHong / GO $countGo / 華 $countHua · 點擊格數可直接調整電量',
                             style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                           ),
                         ),
@@ -466,7 +468,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
     Scooter? existing,
   ) async {
     final plateCtrl = TextEditingController(
-      text: existing?.plateNumber ?? 'EMC-${1051 + state.scooters.length}',
+      text: existing?.plateNumber ?? 'GO-${state.scooters.length + 1}',
     );
     final monthlyCtrl = TextEditingController(
       text: (existing?.monthlyMileageKm ?? 0).toStringAsFixed(1),
@@ -474,7 +476,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
     final odoCtrl = TextEditingController(
       text: (existing?.totalOdometerKm ?? 0).toStringAsFixed(1),
     );
-    var modelType = existing?.modelType ?? ScooterModelType.restrictedNew;
+    var modelType = existing?.modelType ?? ScooterModelType.modelGo;
     var battery = existing?.batteryBars ?? 5;
 
     final result = await showDialog<Scooter>(

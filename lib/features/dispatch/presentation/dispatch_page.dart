@@ -102,15 +102,17 @@ class _DispatchPageState extends State<DispatchPage> {
     bool isDesktop,
     double maxWidth,
   ) {
+    final standbyCount = state.standbyScooters.length;
+    final ownCount = state.ownScooterSlotsForSelectedDay.length;
     final kpis = [
       _KpiTile(
-        label: '已配對 / 可用車',
+        label: '已配公司車 / 可用車',
         value: '${state.assignments.length} / ${state.availableScooterCount}',
-        sub: '未配 ${state.unassignedOfficerIds.length} 人',
+        sub: '備用輪休 $standbyCount 台 · 自備車 $ownCount 人',
         color: const Color(0xFF1A56DB),
       ),
       _KpiTile(
-        label: '受限車 C 低電',
+        label: 'GO 新車型低電',
         value: '${state.lowBatteryRestrictedCount} 台',
         sub:
             '≤${config.restrictedLowBatteryThreshold}格限≤${config.restrictedLowBatteryMaxDistanceKm.toStringAsFixed(1)}km',
@@ -243,7 +245,7 @@ class _DispatchPageState extends State<DispatchPage> {
                           _DispatchFilter.all,
                         ),
                         const SizedBox(width: 6),
-                        _buildFilterChip('受限車型 C', _DispatchFilter.restricted),
+                        _buildFilterChip('GO 新車型', _DispatchFilter.restricted),
                         const SizedBox(width: 6),
                         _buildFilterChip(
                           '低電 ≤${config.restrictedLowBatteryThreshold}格',
@@ -261,7 +263,7 @@ class _DispatchPageState extends State<DispatchPage> {
                   ),
                 ),
                 Text(
-                  '提示：表格內可直接點擊電量格數即時修改',
+                  '自備車出勤 $ownCount 人（免配公司車）· 表格內可直接點格改電量',
                   style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                 ),
               ],
@@ -284,7 +286,7 @@ class _DispatchPageState extends State<DispatchPage> {
                     _DispatchFilter.all,
                   ),
                   const SizedBox(width: 6),
-                  _buildFilterChip('受限車型 C', _DispatchFilter.restricted),
+                  _buildFilterChip('GO 新車型', _DispatchFilter.restricted),
                   const SizedBox(width: 6),
                   _buildFilterChip(
                     '低電 ≤${config.restrictedLowBatteryThreshold}格',

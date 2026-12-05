@@ -16,20 +16,25 @@ class ModelBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color bg, Color fg, IconData icon) = switch (modelType) {
-      ScooterModelType.standardA => (
+      ScooterModelType.modelE => (
           const Color(0xFFE8F1FD),
           const Color(0xFF1D4ED8),
           Icons.bolt,
         ),
-      ScooterModelType.standardB => (
-          const Color(0xFFE6F7F2),
-          const Color(0xFF0F766E),
+      ScooterModelType.modelHong => (
+          const Color(0xFFF3E8FF),
+          const Color(0xFF7E22CE),
           Icons.bolt,
         ),
-      ScooterModelType.restrictedNew => (
+      ScooterModelType.modelGo => (
           const Color(0xFFFFF3E0),
           const Color(0xFFC2410C),
           Icons.schedule,
+        ),
+      ScooterModelType.modelHua => (
+          const Color(0xFFE6F7F2),
+          const Color(0xFF0F766E),
+          Icons.bolt,
         ),
     };
 

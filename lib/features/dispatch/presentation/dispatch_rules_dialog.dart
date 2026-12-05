@@ -48,13 +48,13 @@ class _DispatchRulesDialogState extends State<DispatchRulesDialog> {
                   border: Border.all(color: const Color(0xFFFED7AA)),
                 ),
                 child: const Text(
-                  '新購受限車型 C 僅能在 10:00–16:00 前換電（08:30 出發、09:00 開單，早上有 1.5 小時無法換電）。',
+                  'GO 新車型（18 輛）僅能在 10:00–16:00 前換電（08:30 出發、09:00 開單，早上有 1.5 小時無法換電）；E／宏／華三車型皆為全時段隨時換電。',
                   style: TextStyle(fontSize: 12.5, color: Color(0xFF9A3412)),
                 ),
               ),
               const SizedBox(height: 16),
               Text(
-                '受限車型 C 低電觸發門檻：≤ $_lowBatteryThreshold 格（滿電 5 格）',
+                'GO 車型低電觸發門檻：≤ $_lowBatteryThreshold 格（滿電 5 格）',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               Slider(
@@ -67,7 +67,7 @@ class _DispatchRulesDialogState extends State<DispatchRulesDialog> {
               ),
               const SizedBox(height: 8),
               Text(
-                '低電受限車最遠可派距離：≤ ${_maxDistKm.toStringAsFixed(1)} km（最遠 8.5 km）',
+                '低電 GO 車最遠可派距離：≤ ${_maxDistKm.toStringAsFixed(1)} km（最遠 8.5 km）',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               Slider(

@@ -53,7 +53,7 @@ class CloudSyncResult {
 }
 
 class CloudSyncService {
-  static const String _kLocalStateKey = 'scooter_dispatch_state_v1';
+  static const String _kLocalStateKey = 'scooter_dispatch_state_v2';
   static const String _kCloudUrlKey = 'scooter_dispatch_cloud_url';
   static const String _kCloudTokenKey = 'scooter_dispatch_cloud_token';
 
@@ -264,6 +264,7 @@ class CloudSyncService {
               'mileageFactor': o.mileageFactor,
               'defaultAreaId': o.defaultAreaId,
               'isActive': o.isActive,
+              'usesOwnScooter': o.usesOwnScooter,
             },
           )
           .toList(),
@@ -316,10 +317,13 @@ class CloudSyncService {
     final scooters = scootersRaw.map((e) {
       final m = Map<String, dynamic>.from(e as Map);
       final modelStr = m['modelType']?.toString() ?? '';
-      final model = ScooterModelType.values.firstWhere(
-        (t) => t.name == modelStr || t.label == modelStr || t.shortLabel == modelStr,
-        orElse: () => ScooterModelType.standardA,
-      );
+      final model = switch (modelStr) {
+        'modelE' || 'E' || 'E 車型' || 'standardA' => ScooterModelType.modelE,
+        'modelHong' || '宏' || '宏 車型' || 'standardB' => ScooterModelType.modelHong,
+        'modelGo' || 'GO' || 'GO 新車型' || 'restrictedNew' => ScooterModelType.modelGo,
+        'modelHua' || '華' || '華 車型' => ScooterModelType.modelHua,
+        _ => ScooterModelType.modelE,
+      };
       final statusStr = m['status']?.toString() ?? '';
       final status = statusStr == ScooterStatus.maintenance.name || statusStr == '維修中'
           ? ScooterStatus.maintenance
@@ -360,6 +364,7 @@ class CloudSyncService {
         mileageFactor: asDouble(m['mileageFactor'], 1.0),
         defaultAreaId: m['defaultAreaId']?.toString() ?? (areas.isNotEmpty ? areas.first.id : ''),
         isActive: asBool(m['isActive'], true),
+        usesOwnScooter: asBool(m['usesOwnScooter'], false),
       );
     }).toList();
 

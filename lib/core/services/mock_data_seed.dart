@@ -113,61 +113,66 @@ class MockDataSeed {
     });
   }
 
-  /// 50 scooters: 18 Standard A, 17 Standard B, 15 Restricted New C (10:00–16:00 swap).
+  /// 54 company scooters:
+  /// - E: 13 輛 (全時段隨時換電)
+  /// - 宏: 10 輛 (全時段隨時換電)
+  /// - GO: 18 輛 (新車型，僅 10:00–16:00 前可換電)
+  /// - 華: 13 輛 (全時段隨時換電)
   static List<Scooter> _generateScooters() {
     final rng = math.Random(202605);
     final list = <Scooter>[];
 
-    for (var i = 0; i < 50; i++) {
-      final idx = (i + 1).toString().padLeft(2, '0');
-      late final ScooterModelType modelType;
-      late final String platePrefix;
-      if (i < 18) {
-        modelType = ScooterModelType.standardA;
-        platePrefix = 'EMA';
-      } else if (i < 35) {
-        modelType = ScooterModelType.standardB;
-        platePrefix = 'EMB';
-      } else {
-        modelType = ScooterModelType.restrictedNew;
-        platePrefix = 'EMC';
+    const specs = <(ScooterModelType type, String prefix, int count)>[
+      (ScooterModelType.modelE, 'E', 13),
+      (ScooterModelType.modelHong, '宏', 10),
+      (ScooterModelType.modelGo, 'GO', 18),
+      (ScooterModelType.modelHua, '華', 13),
+    ];
+
+    const presetGoBars = [
+      2, 3, 3, 2, 3, 3, 3, 2, 4, 5, 4, 5, 4, 5, 4, 5, 4, 5,
+    ];
+
+    var globalIndex = 0;
+    for (final spec in specs) {
+      for (var k = 0; k < spec.$3; k++) {
+        globalIndex++;
+        final idStr = globalIndex.toString().padLeft(2, '0');
+        final plateNum = (k + 1).toString().padLeft(2, '0');
+        final plate = '${spec.$2}-$plateNum';
+
+        final int battery = spec.$1 == ScooterModelType.modelGo
+            ? presetGoBars[k % presetGoBars.length]
+            : 2 + rng.nextInt(4);
+
+        final baseMonthly = 600.0 + ((globalIndex - 1) % 11) * 52.0 + rng.nextInt(80);
+        final monthlyKm =
+            double.parse(baseMonthly.clamp(520.0, 1240.0).toStringAsFixed(1));
+        final totalOdo = double.parse(
+          ((spec.$1 == ScooterModelType.modelGo ? 1600 : 11500) +
+                  globalIndex * 190 +
+                  monthlyKm)
+              .toStringAsFixed(1),
+        );
+
+        list.add(
+          Scooter(
+            id: 'scooter_$idStr',
+            plateNumber: plate,
+            modelType: spec.$1,
+            batteryBars: battery,
+            monthlyMileageKm: monthlyKm,
+            monthlyQuotaKm: 1600.0,
+            totalOdometerKm: totalOdo,
+          ),
+        );
       }
-
-      int battery;
-      if (modelType == ScooterModelType.restrictedNew) {
-        final subIdx = i - 35;
-        const presetBars = [2, 3, 3, 2, 3, 3, 3, 4, 5, 4, 5, 4, 5, 4, 5];
-        battery = presetBars[subIdx];
-      } else {
-        battery = 2 + rng.nextInt(4);
-      }
-
-      final baseMonthly = 620.0 + (i % 10) * 52.0 + rng.nextInt(85);
-      final monthlyKm = double.parse(baseMonthly.clamp(520.0, 1220.0).toStringAsFixed(1));
-      final totalOdo = double.parse(
-        ((modelType == ScooterModelType.restrictedNew ? 1800 : 12000) +
-                i * 210 +
-                monthlyKm)
-            .toStringAsFixed(1),
-      );
-
-      list.add(
-        Scooter(
-          id: 'scooter_$idx',
-          plateNumber: '$platePrefix-${1001 + i}',
-          modelType: modelType,
-          batteryBars: battery,
-          monthlyMileageKm: monthlyKm,
-          monthlyQuotaKm: 1600.0,
-          totalOdometerKm: totalOdo,
-        ),
-      );
     }
 
     return list;
   }
 
-  /// 50 officers with varying personal riding mileage factors (0.80x .. 1.25x).
+  /// 50 officers (including 4 officers riding their own personal e-scooters).
   static List<Officer> _generateOfficers(List<PatrolArea> areas) {
     const surnames = [
       '林', '陳', '張', '李', '王', '黃', '吳', '劉', '蔡', '楊',
@@ -186,6 +191,8 @@ class MockDataSeed {
     const factors = [
       0.82, 0.86, 0.90, 0.94, 0.98, 1.00, 1.04, 1.08, 1.15, 1.22,
     ];
+    // 4 officers riding their own personal electric scooters
+    const ownScooterIndices = {3, 13, 23, 33};
 
     return List.generate(50, (i) {
       final numStr = (i + 1).toString().padLeft(2, '0');
@@ -195,6 +202,7 @@ class MockDataSeed {
         name: '${surnames[i]}${givenNames[i]}',
         mileageFactor: factors[i % factors.length],
         defaultAreaId: areas[i].id,
+        usesOwnScooter: ownScooterIndices.contains(i),
       );
     });
   }

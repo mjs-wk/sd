@@ -12,17 +12,37 @@ import 'package:scooter_dispatch/core/services/dispatch_engine.dart';
 
 void main() {
   group('DispatchEngine core business rules', () {
-    test('50-scooter Taipei seed produces 50 assignments with 0 battery-distance violations', () {
-      final state = AppState();
-      expect(state.scooters.length, 50);
+    test('54-scooter E/宏/GO/華 seed & 4 own-scooter officers produce 46 assignments with 0 violations', () {
+      final state = AppState(enablePersistence: false);
+      expect(state.scooters.length, 54);
+      expect(
+        state.scooters.where((s) => s.modelType == ScooterModelType.modelE).length,
+        13,
+      );
+      expect(
+        state.scooters.where((s) => s.modelType == ScooterModelType.modelHong).length,
+        10,
+      );
+      expect(
+        state.scooters.where((s) => s.modelType == ScooterModelType.modelGo).length,
+        18,
+      );
+      expect(
+        state.scooters.where((s) => s.modelType == ScooterModelType.modelHua).length,
+        13,
+      );
       expect(state.officers.length, 50);
+      expect(state.ownScooterOfficerCount, 4);
       expect(state.areas.length, 50);
-      expect(state.assignments.length, 50);
+      expect(state.assignments.length, 46);
+      expect(state.standbyScooters.length, 8);
       expect(state.warningAssignmentCount, 0);
 
       for (final a in state.assignments) {
         final scooter = state.scooterById(a.scooterId)!;
         final area = state.areaById(a.areaId)!;
+        final officer = state.officerById(a.officerId)!;
+        expect(officer.usesOwnScooter, isFalse);
         if (scooter.modelType.isSwapRestricted &&
             scooter.batteryBars <= state.ruleConfig.restrictedLowBatteryThreshold) {
           expect(
@@ -68,16 +88,16 @@ void main() {
 
       const lowKmScooter = Scooter(
         id: 's_low',
-        plateNumber: 'EMA-0001',
-        modelType: ScooterModelType.standardA,
+        plateNumber: 'E-01',
+        modelType: ScooterModelType.modelE,
         batteryBars: 5,
         monthlyMileageKm: 500,
         totalOdometerKm: 5000,
       );
       const highKmScooter = Scooter(
         id: 's_high',
-        plateNumber: 'EMA-0002',
-        modelType: ScooterModelType.standardA,
+        plateNumber: 'E-02',
+        modelType: ScooterModelType.modelE,
         batteryBars: 5,
         monthlyMileageKm: 1300,
         totalOdometerKm: 9000,
