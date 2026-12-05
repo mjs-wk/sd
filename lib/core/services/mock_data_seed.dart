@@ -114,10 +114,10 @@ class MockDataSeed {
   }
 
   /// 54 company scooters:
-  /// - E: 13 輛 (全時段隨時換電)
-  /// - 宏: 10 輛 (全時段隨時換電)
-  /// - GO: 18 輛 (新車型，僅 10:00–16:00 前可換電)
-  /// - 華: 13 輛 (全時段隨時換電)
+  /// - E: 13 輛 (全時段外部換電)
+  /// - 宏: 10 輛 (全時段外部換電)
+  /// - GO: 18 輛 (新車型，僅 10:00–16:00 前可外部換電)
+  /// - 華: 13 輛 (舊型車，電池置於公司內充電換電，免跑外部換電站)
   static List<Scooter> _generateScooters() {
     final rng = math.Random(202605);
     final list = <Scooter>[];
@@ -141,9 +141,11 @@ class MockDataSeed {
         final plateNum = (k + 1).toString().padLeft(2, '0');
         final plate = '${spec.$2}-$plateNum';
 
-        final int battery = spec.$1 == ScooterModelType.modelGo
-            ? presetGoBars[k % presetGoBars.length]
-            : 2 + rng.nextInt(4);
+        final int battery = switch (spec.$1) {
+          ScooterModelType.modelGo => presetGoBars[k % presetGoBars.length],
+          ScooterModelType.modelHua => 5, // 公司內充飽電池，出發前直接更換滿電
+          _ => 2 + rng.nextInt(4),
+        };
 
         final baseMonthly = 600.0 + ((globalIndex - 1) % 11) * 52.0 + rng.nextInt(80);
         final monthlyKm =

@@ -321,7 +321,7 @@ class CloudSyncService {
         'modelE' || 'E' || 'E 車型' || 'standardA' => ScooterModelType.modelE,
         'modelHong' || '宏' || '宏 車型' || 'standardB' => ScooterModelType.modelHong,
         'modelGo' || 'GO' || 'GO 新車型' || 'restrictedNew' => ScooterModelType.modelGo,
-        'modelHua' || '華' || '華 車型' => ScooterModelType.modelHua,
+        'modelHua' || '華' || '華 車型' || '華 舊型車' => ScooterModelType.modelHua,
         _ => ScooterModelType.modelE,
       };
       final statusStr = m['status']?.toString() ?? '';

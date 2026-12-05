@@ -48,7 +48,7 @@ class _DispatchRulesDialogState extends State<DispatchRulesDialog> {
                   border: Border.all(color: const Color(0xFFFED7AA)),
                 ),
                 child: const Text(
-                  'GO 新車型（18 輛）僅能在 10:00–16:00 前換電（08:30 出發、09:00 開單，早上有 1.5 小時無法換電）；E／宏／華三車型皆為全時段隨時換電。',
+                  '車型說明：GO 新車型（18 輛）僅限 10:00–16:00 外部換電（08:30–10:00 無法換電）；E（13）／宏（10）全時段外部換電；華（13）為舊型車，電池置於公司內無需跑外部換電站。',
                   style: TextStyle(fontSize: 12.5, color: Color(0xFF9A3412)),
                 ),
               ),

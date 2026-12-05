@@ -34,15 +34,19 @@ class ModelBadge extends StatelessWidget {
       ScooterModelType.modelHua => (
           const Color(0xFFE6F7F2),
           const Color(0xFF0F766E),
-          Icons.bolt,
+          Icons.battery_charging_full,
         ),
     };
 
     final text = compact
         ? modelType.shortLabel
-        : (modelType.isSwapRestricted
-            ? '${modelType.shortLabel} · 10-16點換電'
-            : '${modelType.shortLabel} · 隨時換電');
+        : switch (modelType) {
+            ScooterModelType.modelGo => '${modelType.shortLabel} · 10-16點換電',
+            ScooterModelType.modelHua => '${modelType.shortLabel} · 公司內換電',
+            ScooterModelType.modelE ||
+            ScooterModelType.modelHong =>
+              '${modelType.shortLabel} · 隨時換電',
+          };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
