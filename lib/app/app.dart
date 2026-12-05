@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/services/app_state.dart';
 import '../features/home/presentation/home_shell_page.dart';
@@ -33,6 +34,17 @@ class _ScooterDispatchAppState extends State<ScooterDispatchApp> {
       child: MaterialApp(
         title: '機車調度管理',
         debugShowCheckedModeBanner: false,
+        locale: const Locale('zh', 'TW'),
+        supportedLocales: const [
+          Locale('zh', 'TW'),
+          Locale('zh', 'CN'),
+          Locale('en'),
+        ],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         theme: AppTheme.light,
         home: const HomeShellPage(),
       ),
