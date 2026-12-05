@@ -74,7 +74,11 @@ class _VehiclesPageState extends State<VehiclesPage> {
       case _VehicleSort.plate:
         list.sort((a, b) => a.plateNumber.compareTo(b.plateNumber));
       case _VehicleSort.batteryAsc:
-        list.sort((a, b) => a.batteryBars.compareTo(b.batteryBars));
+        list.sort((a, b) {
+          final ba = a.modelType.isCompanyBattery ? 99 : a.batteryBars;
+          final bb = b.modelType.isCompanyBattery ? 99 : b.batteryBars;
+          return ba.compareTo(bb);
+        });
       case _VehicleSort.mileageDesc:
         list.sort((a, b) => b.monthlyMileageKm.compareTo(a.monthlyMileageKm));
     }
@@ -166,7 +170,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                             label: const Text('新增機車'),
                           ),
                         Text(
-                          '共 ${state.scooters.length} 台（可用 ${state.availableScooterCount} 台）· E $countE / 宏 $countHong / GO $countGo / 華 $countHua',
+                          '共 ${state.scooters.length} 台（可用 ${state.availableScooterCount} 台）· EZ1 $countE / 宏 $countHong / GO $countGo / 中華 $countHua',
                           style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                         ),
                       ],
@@ -218,7 +222,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                             onTap: () => setState(() => _filter = _VehicleFilter.all),
                           ),
                           SelectablePill(
-                            label: 'E ($countE)',
+                            label: 'EZ1 ($countE)',
                             selected: _filter == _VehicleFilter.modelE,
                             onTap: () => setState(() => _filter = _VehicleFilter.modelE),
                           ),
@@ -234,7 +238,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                             onTap: () => setState(() => _filter = _VehicleFilter.modelGo),
                           ),
                           SelectablePill(
-                            label: '華 ($countHua)',
+                            label: '中華 ($countHua)',
                             selected: _filter == _VehicleFilter.modelHua,
                             onTap: () =>
                                 setState(() => _filter = _VehicleFilter.modelHua),
@@ -431,14 +435,17 @@ class _VehiclesPageState extends State<VehiclesPage> {
                                 ],
                               ],
                             ),
-                            // Interactive 5-bar battery
-                            BatteryBarsIndicator(
-                              bars: s.batteryBars,
-                              isRestrictedModel: s.modelType.isSwapRestricted,
-                              lowThreshold: config.restrictedLowBatteryThreshold,
-                              onChanged: (bars) =>
-                                  state.updateScooterBattery(s.id, bars),
-                            ),
+                            // Battery bars (hidden for 中華 company-charged scooters)
+                            if (s.modelType.isCompanyBattery)
+                              const CompanyBatteryTag()
+                            else
+                              BatteryBarsIndicator(
+                                bars: s.batteryBars,
+                                isRestrictedModel: s.modelType.isSwapRestricted,
+                                lowThreshold: config.restrictedLowBatteryThreshold,
+                                onChanged: (bars) =>
+                                    state.updateScooterBattery(s.id, bars),
+                              ),
                             // Monthly mileage bar
                             MileageProgressBar(
                               currentKm: s.monthlyMileageKm,
@@ -500,7 +507,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
       _buildZoneColumn(
         context,
         state: state,
-        title: 'E 車型',
+        title: 'EZ1 車型',
         subtitle: '全時段隨時換電',
         accent: const Color(0xFF1D4ED8),
         scooters: eList,
@@ -518,8 +525,8 @@ class _VehiclesPageState extends State<VehiclesPage> {
       _buildZoneColumn(
         context,
         state: state,
-        title: '華 舊型車',
-        subtitle: '公司內電池（免外站）',
+        title: '中華 舊車型',
+        subtitle: '公司充飽 · 免統計電量',
         accent: const Color(0xFF0F766E),
         scooters: huaList,
         targetStatus: ScooterStatus.available,
@@ -714,16 +721,21 @@ class _VehiclesPageState extends State<VehiclesPage> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Expanded(
-                                      child: BatteryBarsIndicator(
-                                        bars: s.batteryBars,
-                                        isRestrictedModel: s.modelType.isSwapRestricted,
-                                        lowThreshold:
-                                            config.restrictedLowBatteryThreshold,
-                                        onChanged: (bars) =>
-                                            state.updateScooterBattery(s.id, bars),
+                                    if (s.modelType.isCompanyBattery)
+                                      const Flexible(
+                                        child: CompanyBatteryTag(compact: true),
+                                      )
+                                    else
+                                      Expanded(
+                                        child: BatteryBarsIndicator(
+                                          bars: s.batteryBars,
+                                          isRestrictedModel: s.modelType.isSwapRestricted,
+                                          lowThreshold:
+                                              config.restrictedLowBatteryThreshold,
+                                          onChanged: (bars) =>
+                                              state.updateScooterBattery(s.id, bars),
+                                        ),
                                       ),
-                                    ),
                                     if (lowAlert)
                                       const Text(
                                         '限近',
@@ -918,17 +930,22 @@ class _VehiclesPageState extends State<VehiclesPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Expanded(
-                          child: BatteryBarsIndicator(
-                            bars: s.batteryBars,
-                            isRestrictedModel: s.modelType.isSwapRestricted,
-                            lowThreshold: config.restrictedLowBatteryThreshold,
-                            onChanged: (bars) {
-                              state.updateScooterBattery(s.id, bars);
-                              setState(() => _checkedIds.add(s.id));
-                            },
+                        if (s.modelType.isCompanyBattery)
+                          const Flexible(
+                            child: CompanyBatteryTag(compact: true),
+                          )
+                        else
+                          Expanded(
+                            child: BatteryBarsIndicator(
+                              bars: s.batteryBars,
+                              isRestrictedModel: s.modelType.isSwapRestricted,
+                              lowThreshold: config.restrictedLowBatteryThreshold,
+                              onChanged: (bars) {
+                                state.updateScooterBattery(s.id, bars);
+                                setState(() => _checkedIds.add(s.id));
+                              },
+                            ),
                           ),
-                        ),
                         for (final delta in const [25.0, 35.0, 45.0]) ...[
                           const SizedBox(width: 4),
                           OutlinedButton(
@@ -1025,13 +1042,17 @@ class _VehiclesPageState extends State<VehiclesPage> {
                       decoration: const InputDecoration(labelText: '總里程表讀數 (km)'),
                     ),
                     const SizedBox(height: 12),
-                    const Text('剩餘電量（滿電 5 格）：', style: TextStyle(fontSize: 12.5)),
-                    const SizedBox(height: 6),
-                    BatteryBarsIndicator(
-                      bars: battery,
-                      isRestrictedModel: modelType.isSwapRestricted,
-                      onChanged: (b) => setModalState(() => battery = b),
-                    ),
+                    if (modelType.isCompanyBattery)
+                      const CompanyBatteryTag()
+                    else ...[
+                      const Text('剩餘電量（滿電 5 格）：', style: TextStyle(fontSize: 12.5)),
+                      const SizedBox(height: 6),
+                      BatteryBarsIndicator(
+                        bars: battery,
+                        isRestrictedModel: modelType.isSwapRestricted,
+                        onChanged: (b) => setModalState(() => battery = b),
+                      ),
+                    ],
                   ],
                 ),
               ),

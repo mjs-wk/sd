@@ -346,9 +346,8 @@ class MockDataSeed {
         } else {
           final scooter = scooters[scooterCursor % scooters.length];
           scooterCursor++;
-          final endBars = scooter.modelType.isCompanyBattery
-              ? 4 + rng.nextInt(2)
-              : 2 + rng.nextInt(4);
+          final endBars =
+              scooter.modelType.isCompanyBattery ? 0 : 2 + rng.nextInt(4);
           records.add(
             HistoryRecord(
               dateIso: dateIso,

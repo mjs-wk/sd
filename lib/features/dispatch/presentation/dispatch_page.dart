@@ -37,7 +37,8 @@ class _DispatchPageState extends State<DispatchPage> {
         return false;
       }
       if (_filter == _DispatchFilter.lowBattery &&
-          scooter.batteryBars > config.restrictedLowBatteryThreshold) {
+          (scooter.modelType.isCompanyBattery ||
+              scooter.batteryBars > config.restrictedLowBatteryThreshold)) {
         return false;
       }
       if (_filter == _DispatchFilter.warnings && !a.hasWarning) {
@@ -653,16 +654,21 @@ class _DispatchPageState extends State<DispatchPage> {
                             ],
                           ),
                         ),
-                        // Interactive Battery Bars
+                        // Interactive Battery Bars (hidden for 中華 company-charged)
                         Expanded(
                           flex: 13,
-                          child: BatteryBarsIndicator(
-                            bars: scooter.batteryBars,
-                            isRestrictedModel: scooter.modelType.isSwapRestricted,
-                            lowThreshold: config.restrictedLowBatteryThreshold,
-                            onChanged: (bars) =>
-                                state.updateScooterBattery(scooter.id, bars),
-                          ),
+                          child: scooter.modelType.isCompanyBattery
+                              ? const Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: CompanyBatteryTag(compact: true),
+                                )
+                              : BatteryBarsIndicator(
+                                  bars: scooter.batteryBars,
+                                  isRestrictedModel: scooter.modelType.isSwapRestricted,
+                                  lowThreshold: config.restrictedLowBatteryThreshold,
+                                  onChanged: (bars) =>
+                                      state.updateScooterBattery(scooter.id, bars),
+                                ),
                         ),
                         // Monthly Progress Bar
                         Expanded(
@@ -971,11 +977,14 @@ class _AssignmentCard extends StatelessWidget {
                   ],
                 ),
                 ModelBadge(modelType: scooter.modelType),
-                BatteryBarsIndicator(
-                  bars: scooter.batteryBars,
-                  isRestrictedModel: scooter.modelType.isSwapRestricted,
-                  lowThreshold: config.restrictedLowBatteryThreshold,
-                ),
+                if (scooter.modelType.isCompanyBattery)
+                  const CompanyBatteryTag(compact: true)
+                else
+                  BatteryBarsIndicator(
+                    bars: scooter.batteryBars,
+                    isRestrictedModel: scooter.modelType.isSwapRestricted,
+                    lowThreshold: config.restrictedLowBatteryThreshold,
+                  ),
               ],
             ),
             const SizedBox(height: 10),
@@ -1148,11 +1157,14 @@ class _SwapScooterDialogState extends State<_SwapScooterDialog> {
                         spacing: 10,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          BatteryBarsIndicator(
-                            bars: s.batteryBars,
-                            isRestrictedModel: s.modelType.isSwapRestricted,
-                            lowThreshold: config.restrictedLowBatteryThreshold,
-                          ),
+                          if (s.modelType.isCompanyBattery)
+                            const CompanyBatteryTag(compact: true)
+                          else
+                            BatteryBarsIndicator(
+                              bars: s.batteryBars,
+                              isRestrictedModel: s.modelType.isSwapRestricted,
+                              lowThreshold: config.restrictedLowBatteryThreshold,
+                            ),
                           Text(
                             '本月 ${s.monthlyMileageKm.toStringAsFixed(0)}/${config.monthlyQuotaKm.toStringAsFixed(0)}km',
                             style: const TextStyle(fontSize: 11.5),

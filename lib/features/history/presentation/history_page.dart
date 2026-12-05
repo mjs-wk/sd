@@ -235,7 +235,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 child: Text(
                   '[${r.areaCode}] ${r.areaName} (${r.distanceKm.toStringAsFixed(1)}km)\n'
                   '車輛：${r.plateNumber}（${r.modelLabel}）· 實跑 ${r.actualKm.toStringAsFixed(1)} km'
-                  '${r.isOwnScooter ? '' : ' · 收班 ${r.endBatteryBars}/5格'}',
+                  '${(r.isOwnScooter || r.endBatteryBars <= 0) ? '' : ' · 收班 ${r.endBatteryBars}/5格'}',
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
@@ -347,15 +347,21 @@ class _HistoryPageState extends State<HistoryPage> {
                         SizedBox(
                           width: 96,
                           child: Text(
-                            r.isOwnScooter ? '—' : '${r.endBatteryBars} / 5 格',
+                            r.isOwnScooter
+                                ? '—'
+                                : r.endBatteryBars <= 0
+                                    ? '公司充電'
+                                    : '${r.endBatteryBars} / 5 格',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: r.isOwnScooter
                                   ? Colors.grey
-                                  : r.endBatteryBars <= 2
-                                      ? const Color(0xFFDC2626)
-                                      : const Color(0xFF15803D),
+                                  : r.endBatteryBars <= 0
+                                      ? const Color(0xFF0F766E)
+                                      : r.endBatteryBars <= 2
+                                          ? const Color(0xFFDC2626)
+                                          : const Color(0xFF15803D),
                             ),
                           ),
                         ),

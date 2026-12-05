@@ -683,7 +683,9 @@ class AppState extends ChangeNotifier {
           modelLabel: scooter.modelType.label,
           estimatedDailyKm: a.estimatedDailyKm,
           actualKm: rec?.actualKm ?? a.estimatedDailyKm,
-          endBatteryBars: rec?.remainingBatteryBars ?? scooter.batteryBars,
+          endBatteryBars: scooter.modelType.isCompanyBattery
+              ? 0
+              : (rec?.remainingBatteryBars ?? scooter.batteryBars),
         ),
       );
     }

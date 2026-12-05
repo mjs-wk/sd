@@ -389,10 +389,12 @@ class CloudSyncService {
       final m = Map<String, dynamic>.from(e as Map);
       final modelStr = m['modelType']?.toString() ?? '';
       final model = switch (modelStr) {
-        'modelE' || 'E' || 'E 車型' || 'standardA' => ScooterModelType.modelE,
+        'modelE' || 'E' || 'E 車型' || 'EZ1' || 'EZ1 車型' || 'standardA' =>
+          ScooterModelType.modelE,
         'modelHong' || '宏' || '宏 車型' || 'standardB' => ScooterModelType.modelHong,
         'modelGo' || 'GO' || 'GO 新車型' || 'restrictedNew' => ScooterModelType.modelGo,
-        'modelHua' || '華' || '華 車型' || '華 舊型車' => ScooterModelType.modelHua,
+        'modelHua' || '華' || '華 車型' || '華 舊型車' || '中華' || '中華 舊車型' =>
+          ScooterModelType.modelHua,
         _ => ScooterModelType.modelE,
       };
       final statusStr = m['status']?.toString() ?? '';

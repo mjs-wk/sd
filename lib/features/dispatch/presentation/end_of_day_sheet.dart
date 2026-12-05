@@ -193,27 +193,33 @@ class _EndOfDaySheetState extends State<EndOfDaySheet> {
                             ),
                           ),
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '收班剩餘電量（點擊格數）',
-                              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                            ),
-                            const SizedBox(height: 4),
-                            BatteryBarsIndicator(
-                              bars: bars,
-                              isRestrictedModel: scooter.modelType.isSwapRestricted,
-                              lowThreshold:
-                                  state.ruleConfig.restrictedLowBatteryThreshold,
-                              onChanged: (nextBars) {
-                                setState(() {
-                                  _batteryByScooter[scooter.id] = nextBars;
-                                });
-                              },
-                            ),
-                          ],
-                        ),
+                        if (scooter.modelType.isCompanyBattery)
+                          const CompanyBatteryTag()
+                        else
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '收班剩餘電量（點擊格數）',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              BatteryBarsIndicator(
+                                bars: bars,
+                                isRestrictedModel: scooter.modelType.isSwapRestricted,
+                                lowThreshold:
+                                    state.ruleConfig.restrictedLowBatteryThreshold,
+                                onChanged: (nextBars) {
+                                  setState(() {
+                                    _batteryByScooter[scooter.id] = nextBars;
+                                  });
+                                },
+                              ),
+                            ],
+                          ),
                       ],
                     ),
                   );

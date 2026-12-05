@@ -42,7 +42,7 @@ class ModelBadge extends StatelessWidget {
         ? modelType.shortLabel
         : switch (modelType) {
             ScooterModelType.modelGo => '${modelType.shortLabel} · 10-16點換電',
-            ScooterModelType.modelHua => '${modelType.shortLabel} · 公司內換電',
+            ScooterModelType.modelHua => '${modelType.shortLabel} · 公司充電',
             ScooterModelType.modelE ||
             ScooterModelType.modelHong =>
               '${modelType.shortLabel} · 隨時換電',
@@ -68,6 +68,46 @@ class ModelBadge extends StatelessWidget {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: fg,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class CompanyBatteryTag extends StatelessWidget {
+  const CompanyBatteryTag({super.key, this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE6F7F2),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.battery_charging_full,
+            size: 13,
+            color: Color(0xFF0F766E),
+          ),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              compact ? '公司充飽' : '公司充飽 · 免統計電量',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF0F766E),
               ),
             ),
           ),

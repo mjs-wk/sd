@@ -74,7 +74,7 @@ class DispatchEngine {
         reasons.add('GO 高電 ${scooter.batteryBars} 格可勝任');
       }
     } else if (scooter.modelType.isCompanyBattery) {
-      reasons.add('華 舊型車（公司內電池 · 免外站）');
+      reasons.add('中華 舊車型（公司充飽 · 免外站）');
     } else {
       reasons.add('${scooter.modelType.shortLabel} 車型隨時可換電');
     }
