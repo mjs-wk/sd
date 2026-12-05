@@ -1,0 +1,152 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:scooter_dispatch/app/app.dart';
+import 'package:scooter_dispatch/core/models/dispatch_models.dart';
+import 'package:scooter_dispatch/core/models/officer.dart';
+import 'package:scooter_dispatch/core/models/patrol_area.dart';
+import 'package:scooter_dispatch/core/models/scooter.dart';
+import 'package:scooter_dispatch/core/services/app_state.dart';
+import 'package:scooter_dispatch/core/services/dispatch_engine.dart';
+
+void main() {
+  group('DispatchEngine core business rules', () {
+    test('50-scooter Taipei seed produces 50 assignments with 0 battery-distance violations', () {
+      final state = AppState();
+      expect(state.scooters.length, 50);
+      expect(state.officers.length, 50);
+      expect(state.areas.length, 50);
+      expect(state.assignments.length, 50);
+      expect(state.warningAssignmentCount, 0);
+
+      for (final a in state.assignments) {
+        final scooter = state.scooterById(a.scooterId)!;
+        final area = state.areaById(a.areaId)!;
+        if (scooter.modelType.isSwapRestricted &&
+            scooter.batteryBars <= state.ruleConfig.restrictedLowBatteryThreshold) {
+          expect(
+            area.distanceFromCompanyKm,
+            lessThanOrEqualTo(state.ruleConfig.restrictedLowBatteryMaxDistanceKm),
+          );
+        }
+      }
+    });
+
+    test('Pairs low-mileage scooter with high-mileage officer+area for 1600km balancing', () {
+      const nearShortArea = PatrolArea(
+        id: 'a1',
+        code: 'A01',
+        name: '和平西路二段',
+        district: '中正區',
+        distanceFromCompanyKm: 0.5,
+        basePatrolKm: 20,
+      );
+      const farLongArea = PatrolArea(
+        id: 'a2',
+        code: 'A50',
+        name: '敦煌路西段',
+        district: '大同區',
+        distanceFromCompanyKm: 8.5,
+        basePatrolKm: 45,
+      );
+
+      const lowRider = Officer(
+        id: 'o1',
+        employeeNo: 'OP-01',
+        name: '省里程員',
+        mileageFactor: 0.8,
+        defaultAreaId: 'a1',
+      );
+      const highRider = Officer(
+        id: 'o2',
+        employeeNo: 'OP-02',
+        name: '高里程員',
+        mileageFactor: 1.25,
+        defaultAreaId: 'a2',
+      );
+
+      const lowKmScooter = Scooter(
+        id: 's_low',
+        plateNumber: 'EMA-0001',
+        modelType: ScooterModelType.standardA,
+        batteryBars: 5,
+        monthlyMileageKm: 500,
+        totalOdometerKm: 5000,
+      );
+      const highKmScooter = Scooter(
+        id: 's_high',
+        plateNumber: 'EMA-0002',
+        modelType: ScooterModelType.standardA,
+        batteryBars: 5,
+        monthlyMileageKm: 1300,
+        totalOdometerKm: 9000,
+      );
+
+      final result = DispatchEngine.optimize(
+        slots: [
+          DispatchSlot(
+            officer: lowRider,
+            area: nearShortArea,
+            estimatedDailyKm: lowRider.estimateDailyKm(nearShortArea),
+          ),
+          DispatchSlot(
+            officer: highRider,
+            area: farLongArea,
+            estimatedDailyKm: highRider.estimateDailyKm(farLongArea),
+          ),
+        ],
+        availableScooters: [lowKmScooter, highKmScooter],
+        config: const DispatchRuleConfig(),
+      );
+
+      final byOfficer = {for (final a in result.assignments) a.officerId: a.scooterId};
+      expect(byOfficer['o2'], 's_low');
+      expect(byOfficer['o1'], 's_high');
+    });
+  });
+
+  testWidgets('Full prototype renders all 4 tabs cleanly on mobile', (WidgetTester tester) async {
+    await tester.pumpWidget(const ScooterDispatchApp());
+
+    expect(find.text('一鍵智慧配車'), findsOneWidget);
+    expect(find.text('收班錄里程電量'), findsOneWidget);
+
+    await tester.tap(find.text('區域排班'));
+    await tester.pumpAndSettle();
+    expect(find.text('下週 6 天排班'), findsOneWidget);
+
+    await tester.tap(find.text('機車管理'));
+    await tester.pumpAndSettle();
+    expect(find.text('新增機車'), findsOneWidget);
+
+    await tester.tap(find.text('人員管理'));
+    await tester.pumpAndSettle();
+    expect(find.text('新增人員'), findsOneWidget);
+  });
+
+  testWidgets('Desktop console layout renders sidebar and tables cleanly', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const ScooterDispatchApp());
+
+    expect(find.text('電腦排班控制台'), findsOneWidget);
+    expect(find.text('試算表同步設定'), findsOneWidget);
+    expect(find.text('開單員 / 習慣'), findsOneWidget);
+
+    await tester.tap(find.text('週六天區域排班'));
+    await tester.pumpAndSettle();
+    expect(find.text('下週 6 天矩陣排班表'), findsOneWidget);
+
+    await tester.tap(find.text('機車車隊管理'));
+    await tester.pumpAndSettle();
+    expect(find.text('車牌號碼'), findsOneWidget);
+
+    await tester.tap(find.text('開單人員管理'));
+    await tester.pumpAndSettle();
+    expect(find.text('騎行習慣 / 里程係數'), findsOneWidget);
+  });
+}
