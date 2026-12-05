@@ -50,12 +50,18 @@ function _sheetToObjects(sheet) {
   const values = sheet.getDataRange().getValues();
   const headers = values[0].map((h) => String(h).trim());
   const rows = [];
+  const tz = Session.getScriptTimeZone();
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
     if (row.every((cell) => cell === '' || cell === null)) continue;
     const obj = {};
     for (let j = 0; j < headers.length; j++) {
-      obj[headers[j]] = row[j];
+      const cell = row[j];
+      if (cell instanceof Date) {
+        obj[headers[j]] = Utilities.formatDate(cell, tz, 'yyyy-MM-dd');
+      } else {
+        obj[headers[j]] = cell;
+      }
     }
     rows.push(obj);
   }

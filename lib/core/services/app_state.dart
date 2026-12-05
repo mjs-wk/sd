@@ -360,6 +360,19 @@ class AppState extends ChangeNotifier {
     runAutoDispatch(keepLocks: false);
   }
 
+  /// Jumps directly to the week & weekday corresponding to [pickedDate].
+  void setSelectedDate(DateTime pickedDate) {
+    final monday = WeekDateUtils.activeWorkWeekMonday(pickedDate);
+    final mondayIso = WeekDateUtils.toIsoDate(monday);
+    final dayIdx = (pickedDate.weekday - 1).clamp(0, 6);
+    if (_selectedWeekStartIso == mondayIso && _selectedDayIndex == dayIdx) {
+      return;
+    }
+    _selectedWeekStartIso = mondayIso;
+    _selectedDayIndex = dayIdx;
+    runAutoDispatch(keepLocks: false);
+  }
+
   void runAutoDispatch({
     bool keepLocks = true,
     bool notify = true,

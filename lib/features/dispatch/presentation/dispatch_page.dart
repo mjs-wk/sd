@@ -169,11 +169,37 @@ class _DispatchPageState extends State<DispatchPage> {
                         onPressed: () => state.shiftSelectedWeek(-1),
                         icon: const Icon(Icons.chevron_left, size: 18),
                       ),
-                      Text(
-                        '${WeekDateUtils.shortMonthDay(WeekDateUtils.parseIsoDate(state.selectedWeekStartIso))}–${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(state.selectedWeekStartIso, 6))} (${WeekDateUtils.relativeWeekBadge(state.selectedWeekStartIso, DateTime.now())})',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _pickDateFromCalendar(context, state),
+                        child: Tooltip(
+                          message: '點擊開啟日曆選擇年／月／日',
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.calendar_month_outlined,
+                                  size: 16,
+                                  color: Color(0xFF1A56DB),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '${WeekDateUtils.parseIsoDate(state.selectedWeekStartIso).year}/${WeekDateUtils.shortMonthDay(WeekDateUtils.parseIsoDate(state.selectedWeekStartIso))}–${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(state.selectedWeekStartIso, 6))} (${WeekDateUtils.relativeWeekBadge(state.selectedWeekStartIso, DateTime.now())})',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                const Icon(Icons.arrow_drop_down, size: 17),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                       IconButton(
@@ -204,9 +230,30 @@ class _DispatchPageState extends State<DispatchPage> {
                   onPressed: () => state.shiftSelectedWeek(-1),
                   icon: const Icon(Icons.chevron_left, size: 18),
                 ),
-                Text(
-                  '${WeekDateUtils.formatWeekRange(state.selectedWeekStartIso)} · ${WeekDateUtils.relativeWeekBadge(state.selectedWeekStartIso, DateTime.now())}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _pickDateFromCalendar(context, state),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.calendar_month_outlined,
+                          size: 16,
+                          color: Color(0xFF1A56DB),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${WeekDateUtils.formatWeekRange(state.selectedWeekStartIso)} · ${WeekDateUtils.relativeWeekBadge(state.selectedWeekStartIso, DateTime.now())}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 IconButton(
                   tooltip: '下一週',
@@ -676,6 +723,25 @@ class _DispatchPageState extends State<DispatchPage> {
       selected: _filter == value,
       onTap: () => setState(() => _filter = value),
     );
+  }
+
+  Future<void> _pickDateFromCalendar(BuildContext context, AppState state) async {
+    final current = WeekDateUtils.dateForWeekDay(
+      state.selectedWeekStartIso,
+      state.selectedDayIndex,
+    );
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2020, 1, 1),
+      lastDate: DateTime(2035, 12, 31),
+      helpText: '選擇排車日期（可點左上年份切換年／月）',
+      cancelText: '取消',
+      confirmText: '跳轉到此日',
+    );
+    if (picked != null) {
+      state.setSelectedDate(picked);
+    }
   }
 
   Future<void> _openSwapScooterDialog(

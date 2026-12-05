@@ -19,12 +19,20 @@ class WeekDateUtils {
   }
 
   static DateTime parseIsoDate(String iso) {
-    final parts = iso.split('-');
+    final trimmed = iso.trim();
+    final parsed = DateTime.tryParse(trimmed);
+    if (parsed != null) {
+      final local = parsed.isUtc ? parsed.toLocal() : parsed;
+      return DateTime(local.year, local.month, local.day);
+    }
+    final normalized = trimmed.replaceAll('/', '-');
+    final parts = normalized.split('-');
     if (parts.length != 3) return activeWorkWeekMonday(DateTime.now());
+    final dayPart = parts[2].split('T').first.split(' ').first;
     return DateTime(
-      int.tryParse(parts[0]) ?? 2026,
-      int.tryParse(parts[1]) ?? 1,
-      int.tryParse(parts[2]) ?? 1,
+      int.tryParse(parts[0]) ?? DateTime.now().year,
+      int.tryParse(parts[1]) ?? DateTime.now().month,
+      int.tryParse(dayPart) ?? DateTime.now().day,
     );
   }
 

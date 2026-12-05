@@ -25,6 +25,26 @@ class _RosterPageState extends State<RosterPage> {
     return _viewingWeekStartIso!;
   }
 
+  Future<void> _pickWeekFromCalendar(BuildContext context, String currentWeekIso) async {
+    final initial = WeekDateUtils.dateForWeekDay(currentWeekIso, _viewingDayIndex);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020, 1, 1),
+      lastDate: DateTime(2035, 12, 31),
+      helpText: '選擇排班日期（可點左上年份切換年／月）',
+      cancelText: '取消',
+      confirmText: '跳轉到此週',
+    );
+    if (picked != null) {
+      setState(() {
+        _viewingWeekStartIso =
+            WeekDateUtils.toIsoDate(WeekDateUtils.activeWorkWeekMonday(picked));
+        _viewingDayIndex = (picked.weekday - 1).clamp(0, 6);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppStateScope.of(context);
@@ -92,29 +112,54 @@ class _RosterPageState extends State<RosterPage> {
                                 ),
                                 icon: const Icon(Icons.chevron_left, size: 19),
                               ),
-                              Text(
-                                WeekDateUtils.formatWeekRange(weekIso),
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDBEAFE),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  weekBadge,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF1D4ED8),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _pickWeekFromCalendar(context, weekIso),
+                                child: Tooltip(
+                                  message: '點擊開啟日曆選擇年／月／日',
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 5,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.calendar_month_outlined,
+                                          size: 16,
+                                          color: Color(0xFF1A56DB),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          WeekDateUtils.formatWeekRange(weekIso),
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFDBEAFE),
+                                            borderRadius: BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            weekBadge,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF1D4ED8),
+                                            ),
+                                          ),
+                                        ),
+                                        const Icon(Icons.arrow_drop_down, size: 17),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
