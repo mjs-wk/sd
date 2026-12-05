@@ -181,9 +181,13 @@ class _RosterPageState extends State<RosterPage> {
                           onTap: () => setState(() => _viewingWeekStartIso = prevMonIso),
                         ),
                         SelectablePill(
-                          label: '本週',
+                          label: '回本週',
+                          icon: Icons.today,
                           selected: weekIso == baseMonIso,
-                          onTap: () => setState(() => _viewingWeekStartIso = baseMonIso),
+                          onTap: () => setState(() {
+                            _viewingWeekStartIso = baseMonIso;
+                            _viewingDayIndex = (DateTime.now().weekday - 1).clamp(0, 6);
+                          }),
                         ),
                         SelectablePill(
                           label: '下週',

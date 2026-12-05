@@ -103,6 +103,9 @@ class _DispatchPageState extends State<DispatchPage> {
     bool isDesktop,
     double maxWidth,
   ) {
+    final now = DateTime.now();
+    final todayIso = WeekDateUtils.toIsoDate(now);
+    final isViewingToday = state.selectedDateIso == todayIso;
     final standbyCount = state.standbyScooters.length;
     final ownCount = state.ownScooterSlotsForSelectedDay.length;
     final kpis = [
@@ -211,6 +214,16 @@ class _DispatchPageState extends State<DispatchPage> {
                     ],
                   ),
                 ),
+                if (!isViewingToday)
+                  FilledButton.tonalIcon(
+                    onPressed: () => state.setSelectedDate(DateTime.now()),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    icon: const Icon(Icons.today, size: 15),
+                    label: const Text('回今天', style: TextStyle(fontSize: 12)),
+                  ),
                 for (var i = 0; i < MockDataSeed.weekdayLabels.length; i++)
                   SelectablePill(
                     label:
@@ -261,6 +274,16 @@ class _DispatchPageState extends State<DispatchPage> {
                   onPressed: () => state.shiftSelectedWeek(1),
                   icon: const Icon(Icons.chevron_right, size: 18),
                 ),
+                if (!isViewingToday)
+                  TextButton.icon(
+                    onPressed: () => state.setSelectedDate(DateTime.now()),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    icon: const Icon(Icons.today, size: 15),
+                    label: const Text('回今天', style: TextStyle(fontSize: 12)),
+                  ),
               ],
             ),
             SingleChildScrollView(
