@@ -138,8 +138,7 @@ class MockDataSeed {
       for (var k = 0; k < spec.$3; k++) {
         globalIndex++;
         final idStr = globalIndex.toString().padLeft(2, '0');
-        final plateNum = (k + 1).toString().padLeft(2, '0');
-        final plate = '${spec.$2}-$plateNum';
+        final plate = 'EMA-${1000 + globalIndex}';
 
         final int battery = switch (spec.$1) {
           ScooterModelType.modelGo => presetGoBars[k % presetGoBars.length],

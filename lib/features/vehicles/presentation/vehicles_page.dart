@@ -468,7 +468,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
     Scooter? existing,
   ) async {
     final plateCtrl = TextEditingController(
-      text: existing?.plateNumber ?? 'GO-${state.scooters.length + 1}',
+      text: existing?.plateNumber ?? 'EMA-${1001 + state.scooters.length}',
     );
     final monthlyCtrl = TextEditingController(
       text: (existing?.monthlyMileageKm ?? 0).toStringAsFixed(1),

@@ -53,7 +53,7 @@ class CloudSyncResult {
 }
 
 class CloudSyncService {
-  static const String _kLocalStateKey = 'scooter_dispatch_state_v2';
+  static const String _kLocalStateKey = 'scooter_dispatch_state_v3';
   static const String _kCloudUrlKey = 'scooter_dispatch_cloud_url';
   static const String _kCloudTokenKey = 'scooter_dispatch_cloud_token';
 

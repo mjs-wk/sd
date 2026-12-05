@@ -88,7 +88,7 @@ void main() {
 
       const lowKmScooter = Scooter(
         id: 's_low',
-        plateNumber: 'E-01',
+        plateNumber: 'EMA-1001',
         modelType: ScooterModelType.modelE,
         batteryBars: 5,
         monthlyMileageKm: 500,
@@ -96,7 +96,7 @@ void main() {
       );
       const highKmScooter = Scooter(
         id: 's_high',
-        plateNumber: 'E-02',
+        plateNumber: 'EMA-1002',
         modelType: ScooterModelType.modelE,
         batteryBars: 5,
         monthlyMileageKm: 1300,
