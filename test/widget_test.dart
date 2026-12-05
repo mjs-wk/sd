@@ -162,7 +162,24 @@ void main() {
 
     expect(find.textContaining('電腦排班控制台'), findsOneWidget);
     expect(find.text('試算表同步設定'), findsOneWidget);
-    expect(find.text('開單員 / 習慣'), findsOneWidget);
+    expect(find.text('配車方塊牆'), findsOneWidget);
+    expect(find.text('安全分區看板'), findsOneWidget);
+    expect(find.text('08:30 領車大字板'), findsOneWidget);
+    expect(find.textContaining('今日備用輪休車'), findsOneWidget);
+
+    await tester.tap(find.text('安全分區看板'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('近距安全區'), findsOneWidget);
+
+    await tester.tap(find.text('08:30 領車大字板'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('發鑰匙進度'), findsOneWidget);
+
+    await tester.tap(find.text('LINE 公告'));
+    await tester.pumpAndSettle();
+    expect(find.text('LINE 群組配車公告'), findsOneWidget);
+    await tester.tap(find.text('關閉'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('多週區域排班'));
     await tester.pumpAndSettle();

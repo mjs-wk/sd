@@ -37,6 +37,7 @@ class AppState extends ChangeNotifier {
   List<DispatchAssignment> _assignments = [];
   List<String> _unassignedOfficerIds = [];
   DateTime? _lastDispatchedAt;
+  final Map<String, Set<String>> _pickedKeysByDate = {};
 
   CloudSyncConfig _cloudConfig = const CloudSyncConfig();
   bool _isSyncing = false;
@@ -58,6 +59,26 @@ class AppState extends ChangeNotifier {
   List<String> get unassignedOfficerIds => List.unmodifiable(_unassignedOfficerIds);
   DateTime? get lastDispatchedAt => _lastDispatchedAt;
   List<HistoryRecord> get historyRecords => List.unmodifiable(_historyRecords);
+
+  Set<String> get pickedKeyOfficerIdsForSelectedDay =>
+      Set.unmodifiable(_pickedKeysByDate[selectedDateIso] ?? const <String>{});
+
+  bool isKeyPickedForSelectedDay(String officerId) =>
+      _pickedKeysByDate[selectedDateIso]?.contains(officerId) ?? false;
+
+  void toggleKeyPickedForSelectedDay(String officerId) {
+    final dateIso = selectedDateIso;
+    final set = _pickedKeysByDate.putIfAbsent(dateIso, () => <String>{});
+    if (!set.add(officerId)) {
+      set.remove(officerId);
+    }
+    notifyListeners();
+  }
+
+  void clearPickedKeysForSelectedDay() {
+    _pickedKeysByDate.remove(selectedDateIso);
+    notifyListeners();
+  }
 
   CloudSyncConfig get cloudConfig => _cloudConfig;
   bool get isCloudConfigured => _cloudConfig.isConfigured;
@@ -430,7 +451,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void manualAssignScooter(String officerId, String targetScooterId) {
+  void unlockAllAssignments() {
+    if (!_assignments.any((a) => a.isLocked)) return;
+    _assignments = _assignments.map((a) => a.copyWith(isLocked: false)).toList();
+    notifyListeners();
+  }
+
+  void manualAssignScooter(
+    String officerId,
+    String targetScooterId, {
+    bool lockAssigned = false,
+  }) {
     final idxA = _assignments.indexWhere((a) => a.officerId == officerId);
     if (idxA == -1) return;
 
@@ -456,7 +487,7 @@ class AppState extends ChangeNotifier {
       scooter: targetScooter,
       config: _ruleConfig,
       fleetAvgProjectedKm: avgProjected,
-      isLocked: true,
+      isLocked: lockAssigned ? true : currentA.isLocked,
     );
 
     if (idxB != -1 && oldScooterA != null) {
