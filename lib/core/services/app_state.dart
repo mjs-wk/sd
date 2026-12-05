@@ -354,7 +354,7 @@ class AppState extends ChangeNotifier {
   }
 
   void setSelectedDay(int dayIndex) {
-    final clamped = dayIndex.clamp(0, 5);
+    final clamped = dayIndex.clamp(0, 6);
     if (clamped == _selectedDayIndex) return;
     _selectedDayIndex = clamped;
     runAutoDispatch(keepLocks: false);
@@ -458,7 +458,7 @@ class AppState extends ChangeNotifier {
     String officerId,
     String? areaId,
   ) {
-    _rostersByWeek[weekStartIso] ??= {for (var d = 0; d < 6; d++) d: {}};
+    _rostersByWeek[weekStartIso] ??= {for (var d = 0; d < 7; d++) d: {}};
     _rostersByWeek[weekStartIso]![dayIndex] ??= {};
     _rostersByWeek[weekStartIso]![dayIndex]![officerId] = areaId;
     if (weekStartIso == _selectedWeekStartIso && dayIndex == _selectedDayIndex) {
@@ -470,10 +470,10 @@ class AppState extends ChangeNotifier {
   }
 
   void copyRosterDayToAllForWeek(String weekStartIso, int sourceDayIndex) {
-    _rostersByWeek[weekStartIso] ??= {for (var d = 0; d < 6; d++) d: {}};
+    _rostersByWeek[weekStartIso] ??= {for (var d = 0; d < 7; d++) d: {}};
     final source =
         Map<String, String?>.from(_rostersByWeek[weekStartIso]![sourceDayIndex] ?? {});
-    for (var day = 0; day < 6; day++) {
+    for (var day = 0; day < 7; day++) {
       _rostersByWeek[weekStartIso]![day] = Map<String, String?>.from(source);
     }
     if (weekStartIso == _selectedWeekStartIso) {
@@ -492,11 +492,11 @@ class AppState extends ChangeNotifier {
     final nextWeek = <int, Map<String, String?>>{};
 
     if (prevWeek != null && hasRosterForWeek(prevWeekIso)) {
-      for (var d = 0; d < 6; d++) {
+      for (var d = 0; d < 7; d++) {
         nextWeek[d] = Map<String, String?>.from(prevWeek[d] ?? {});
       }
     } else {
-      for (var d = 0; d < 6; d++) {
+      for (var d = 0; d < 7; d++) {
         nextWeek[d] = {
           for (final o in _officers) o.id: o.isActive ? o.defaultAreaId : null,
         };
@@ -556,7 +556,7 @@ class AppState extends ChangeNotifier {
   void addOfficer(Officer officer) {
     _officers = [..._officers, officer];
     for (final weekMap in _rostersByWeek.values) {
-      for (var day = 0; day < 6; day++) {
+      for (var day = 0; day < 7; day++) {
         weekMap[day] ??= {};
         weekMap[day]![officer.id] = officer.defaultAreaId;
       }
@@ -667,9 +667,9 @@ class AppState extends ChangeNotifier {
       );
     }).toList();
 
-    // 3. Optionally advance to next workday (Sat -> next week Mon).
+    // 3. Optionally advance to next workday (Sun -> next week Mon).
     if (advanceToNextDay) {
-      if (_selectedDayIndex < 5) {
+      if (_selectedDayIndex < 6) {
         _selectedDayIndex++;
       } else {
         _selectedDayIndex = 0;

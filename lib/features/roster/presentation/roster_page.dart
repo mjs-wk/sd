@@ -61,7 +61,7 @@ class _RosterPageState extends State<RosterPage> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       SelectablePill(
-                        label: isDesktop ? '多週 6 天矩陣排班表' : '多週 6 天排班',
+                        label: isDesktop ? '多週 7 天矩陣排班表' : '多週 7 天排班',
                         icon: Icons.calendar_view_week,
                         selected: _subTabIndex == 0,
                         onTap: () => setState(() => _subTabIndex = 0),
@@ -179,7 +179,7 @@ class _RosterPageState extends State<RosterPage> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  '已從上一週複製整週 6 天排班至 ${WeekDateUtils.formatWeekRange(weekIso)}',
+                                  '已從上一週複製整週 7 天排班至 ${WeekDateUtils.formatWeekRange(weekIso)}',
                                 ),
                               ),
                             );
@@ -194,7 +194,7 @@ class _RosterPageState extends State<RosterPage> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  '已將${MockDataSeed.weekdayLabels[srcDay]}排班複製到該週全部 6 天',
+                                  '已將${MockDataSeed.weekdayLabels[srcDay]}排班複製到該週全部 7 天',
                                 ),
                               ),
                             );
@@ -280,7 +280,7 @@ class _RosterPageState extends State<RosterPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              '您可以直接從上一週複製整週 6 天排班作為底稿，再針對輪休與換線人員微調，完全不會影響目前本週的配車作業。',
+              '您可以直接從上一週複製整週 7 天排班作為底稿，再針對輪休與換線人員微調，完全不會影響目前本週的配車作業。',
               style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600, height: 1.5),
               textAlign: TextAlign.center,
             ),
@@ -309,7 +309,7 @@ class _RosterPageState extends State<RosterPage> {
       if (o.name.toLowerCase().contains(q) || o.employeeNo.toLowerCase().contains(q)) {
         return true;
       }
-      for (var d = 0; d < 6; d++) {
+      for (var d = 0; d < 7; d++) {
         final area = state.areaById(state.rosterAreaIdForWeek(weekIso, d, o.id));
         if (area != null &&
             (area.name.toLowerCase().contains(q) || area.code.toLowerCase().contains(q))) {
@@ -342,13 +342,15 @@ class _RosterPageState extends State<RosterPage> {
                     width: 170,
                     child: Text('開單員 / 個人係數', style: _rosterThStyle),
                   ),
-                  for (var d = 0; d < 6; d++)
+                  for (var d = 0; d < 7; d++)
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Text(
                           '${MockDataSeed.weekdayLabels[d]} ${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(weekIso, d))} (${state.scheduledCountForWeekDay(weekIso, d)})',
-                          style: _rosterThStyle,
+                          style: d == 6
+                              ? _rosterThStyle.copyWith(color: const Color(0xFFB91C1C))
+                              : _rosterThStyle,
                         ),
                       ),
                     ),
@@ -402,7 +404,7 @@ class _RosterPageState extends State<RosterPage> {
                             ],
                           ),
                         ),
-                        for (var d = 0; d < 6; d++)
+                        for (var d = 0; d < 7; d++)
                           Expanded(
                             child: _buildMatrixCell(context, state, weekIso, officer, d),
                           ),
@@ -728,7 +730,7 @@ class _RosterPageState extends State<RosterPage> {
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                '${area.district} · 距和平西路二段26號 ${area.distanceFromCompanyKm.toStringAsFixed(1)} km · 基準巡查 ${area.basePatrolKm.toStringAsFixed(0)} km（往返合計約 ${area.baseTotalDayKm.toStringAsFixed(1)} km）',
+                '${area.district} · 距南西場 ${area.distanceFromCompanyKm.toStringAsFixed(1)} km · 基準巡查 ${area.basePatrolKm.toStringAsFixed(0)} km（往返合計約 ${area.baseTotalDayKm.toStringAsFixed(1)} km）',
                 style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
               ),
             ),
@@ -859,7 +861,7 @@ class _RosterPageState extends State<RosterPage> {
                       decoration: const InputDecoration(labelText: '路段 ／ 區域名稱'),
                     ),
                     const SizedBox(height: 14),
-                    Text('距和平西路二段26號：${distKm.toStringAsFixed(1)} km（最遠 8.5 km）'),
+                    Text('距南西場：${distKm.toStringAsFixed(1)} km（最遠 8.5 km）'),
                     Slider(
                       value: distKm,
                       min: 0.2,

@@ -31,6 +31,7 @@ void main() {
         state.scooters.where((s) => s.modelType == ScooterModelType.modelHua).length,
         13,
       );
+      expect(state.ruleConfig.companyAddress, '南西場');
       expect(state.officers.length, 50);
       expect(state.ownScooterOfficerCount, 4);
       expect(state.areas.length, 50);
@@ -136,7 +137,7 @@ void main() {
 
     await tester.tap(find.text('區域排班'));
     await tester.pumpAndSettle();
-    expect(find.text('多週 6 天排班'), findsOneWidget);
+    expect(find.text('多週 7 天排班'), findsOneWidget);
 
     await tester.tap(find.text('機車管理'));
     await tester.pumpAndSettle();
@@ -165,7 +166,7 @@ void main() {
 
     await tester.tap(find.text('多週區域排班'));
     await tester.pumpAndSettle();
-    expect(find.text('多週 6 天矩陣排班表'), findsOneWidget);
+    expect(find.text('多週 7 天矩陣排班表'), findsOneWidget);
 
     await tester.tap(find.text('機車車隊管理'));
     await tester.pumpAndSettle();

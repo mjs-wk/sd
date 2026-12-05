@@ -1,13 +1,13 @@
 class DispatchRuleConfig {
   const DispatchRuleConfig({
-    this.companyAddress = '台北市和平西路二段26號',
+    this.companyAddress = '南西場',
     this.departTime = '08:30',
     this.ticketStartTime = '09:00',
     this.restrictedSwapStart = '10:00',
     this.restrictedSwapEnd = '16:00',
     this.maxServiceDistanceKm = 8.5,
     this.monthlyQuotaKm = 1600.0,
-    this.workingDaysPerMonth = 26,
+    this.workingDaysPerMonth = 30,
     this.currentWorkingDayOfMonth = 13,
     this.restrictedLowBatteryThreshold = 3,
     this.restrictedLowBatteryMaxDistanceKm = 3.5,

@@ -169,7 +169,7 @@ function doPost(e) {
       _writeObjectsToSheet(
         ss,
         SHEET_NAMES.roster,
-        ['weekStart', 'officerId', 'officerName', 'day0', 'day1', 'day2', 'day3', 'day4', 'day5'],
+        ['weekStart', 'officerId', 'officerName', 'day0', 'day1', 'day2', 'day3', 'day4', 'day5', 'day6'],
         data.roster
       );
     }

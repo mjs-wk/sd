@@ -33,6 +33,7 @@ class MockDataSeed {
     '週四',
     '週五',
     '週六',
+    '週日(假日)',
   ];
 
   static SeedDataBundle generate({DateTime? referenceDate}) {
@@ -233,14 +234,14 @@ class MockDataSeed {
     });
   }
 
-  /// Generates a 6-day weekly roster (Mon..Sat) with optional week shift.
+  /// Generates a 7-day weekly roster (Mon–Sat + Sun 假日班) with optional week shift.
   static Map<int, Map<String, String?>> _generateSingleWeekRoster(
     List<Officer> officers,
     List<PatrolArea> areas, {
     int weekSeedShift = 0,
   }) {
     final roster = <int, Map<String, String?>>{};
-    for (var day = 0; day < 6; day++) {
+    for (var day = 0; day < 7; day++) {
       final dayMap = <String, String?>{};
       final shiftOffset = weekSeedShift +
           (day == 0
@@ -253,10 +254,17 @@ class MockDataSeed {
                           ? 3
                           : day == 4
                               ? 7
-                              : 10);
+                              : day == 5
+                                  ? 10
+                                  : 12);
       for (var i = 0; i < officers.length; i++) {
-        final area = areas[(i + shiftOffset) % areas.length];
-        dayMap[officers[i].id] = area.id;
+        // Sunday (day == 6) is 假日班: sample ~30 officers on holiday duty, rest off.
+        if (day == 6 && (i + weekSeedShift) % 5 >= 3) {
+          dayMap[officers[i].id] = null;
+        } else {
+          final area = areas[(i + shiftOffset) % areas.length];
+          dayMap[officers[i].id] = area.id;
+        }
       }
       roster[day] = dayMap;
     }
@@ -302,7 +310,7 @@ class MockDataSeed {
       final weekStartIso = WeekDateUtils.toIsoDate(
         date.subtract(Duration(days: date.weekday - 1)),
       );
-      final weekdayLabel = weekdayLabels[(date.weekday - 1).clamp(0, 5)];
+      final weekdayLabel = weekdayLabels[(date.weekday - 1).clamp(0, 6)];
 
       var scooterCursor = dIdx * 3;
       for (var i = 0; i < officers.length; i++) {

@@ -58,7 +58,7 @@ class CloudSyncResult {
 }
 
 class CloudSyncService {
-  static const String _kLocalStateKey = 'scooter_dispatch_state_v4';
+  static const String _kLocalStateKey = 'scooter_dispatch_state_v5';
   static const String _kCloudUrlKey = 'scooter_dispatch_cloud_url';
   static const String _kCloudTokenKey = 'scooter_dispatch_cloud_token';
 
@@ -238,7 +238,7 @@ class CloudSyncService {
           'officerId': o.id,
           'officerName': officerNames[o.id] ?? '',
         };
-        for (var d = 0; d < 6; d++) {
+        for (var d = 0; d < 7; d++) {
           row['day$d'] = weekMap[d]?[o.id] ?? '';
         }
         rosterRows.add(row);
@@ -388,8 +388,8 @@ class CloudSyncService {
       if (oid.isEmpty) continue;
       final weekRaw = m['weekStart']?.toString().trim() ?? '';
       final weekKey = weekRaw.isEmpty ? defaultWeekIso : weekRaw;
-      rostersByWeek[weekKey] ??= {for (var d = 0; d < 6; d++) d: {}};
-      for (var d = 0; d < 6; d++) {
+      rostersByWeek[weekKey] ??= {for (var d = 0; d < 7; d++) d: {}};
+      for (var d = 0; d < 7; d++) {
         final rawArea = m['day$d']?.toString().trim() ?? '';
         rostersByWeek[weekKey]![d]![oid] = rawArea.isEmpty ? null : rawArea;
       }
@@ -398,7 +398,7 @@ class CloudSyncService {
     final cfgMap = Map<String, dynamic>.from(map['config'] as Map? ?? {});
     final ruleConfig = const DispatchRuleConfig().copyWith(
       monthlyQuotaKm: asDouble(cfgMap['monthlyQuotaKm'], 1600.0),
-      workingDaysPerMonth: asInt(cfgMap['workingDaysPerMonth'], 26),
+      workingDaysPerMonth: asInt(cfgMap['workingDaysPerMonth'], 30),
       currentWorkingDayOfMonth: asInt(cfgMap['currentWorkingDayOfMonth'], 13),
       restrictedLowBatteryThreshold: asInt(cfgMap['restrictedLowBatteryThreshold'], 3),
       restrictedLowBatteryMaxDistanceKm:
@@ -407,7 +407,7 @@ class CloudSyncService {
     final selectedWeekRaw = cfgMap['selectedWeekStartIso']?.toString().trim() ?? '';
     final selectedWeekStartIso =
         selectedWeekRaw.isEmpty ? defaultWeekIso : selectedWeekRaw;
-    final selectedDayIndex = asInt(cfgMap['selectedDayIndex'], 0).clamp(0, 5);
+    final selectedDayIndex = asInt(cfgMap['selectedDayIndex'], 0).clamp(0, 6);
 
     final historyRaw = (map['history'] as List<dynamic>? ?? []);
     final historyRecords = historyRaw

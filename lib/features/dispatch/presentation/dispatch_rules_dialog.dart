@@ -95,7 +95,7 @@ class _DispatchRulesDialogState extends State<DispatchRulesDialog> {
               ),
               const SizedBox(height: 8),
               Text(
-                '目前本月進度：第 $_currentDay / ${widget.initialConfig.workingDaysPerMonth} 工作日（6天班／週）',
+                '目前本月進度：第 $_currentDay / ${widget.initialConfig.workingDaysPerMonth} 天（週一～週日 7 天班）',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               Slider(

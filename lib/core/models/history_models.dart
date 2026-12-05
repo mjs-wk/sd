@@ -1,12 +1,7 @@
 class WeekDateUtils {
-  /// Returns the Monday of the active Mon–Sat work week for [ref].
-  /// On Sunday (weekday == 7), returns tomorrow (upcoming Monday) so weekend
-  /// planning naturally lands on the upcoming week.
+  /// Returns the Monday of the 7-day work week (Mon–Sun) containing [ref].
   static DateTime activeWorkWeekMonday(DateTime ref) {
     final d = DateTime(ref.year, ref.month, ref.day);
-    if (d.weekday == DateTime.sunday) {
-      return d.add(const Duration(days: 1));
-    }
     return d.subtract(Duration(days: d.weekday - 1));
   }
 
@@ -53,8 +48,8 @@ class WeekDateUtils {
 
   static String formatWeekRange(String weekStartIso) {
     final mon = parseIsoDate(weekStartIso);
-    final sat = mon.add(const Duration(days: 5));
-    return '${mon.year}/${shortMonthDay(mon)} (週一) ～ ${shortMonthDay(sat)} (週六)';
+    final sun = mon.add(const Duration(days: 6));
+    return '${mon.year}/${shortMonthDay(mon)} (週一) ～ ${shortMonthDay(sun)} (週日)';
   }
 
   static String relativeWeekBadge(String weekStartIso, DateTime now) {

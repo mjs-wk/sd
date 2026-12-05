@@ -170,7 +170,7 @@ class _DispatchPageState extends State<DispatchPage> {
                         icon: const Icon(Icons.chevron_left, size: 18),
                       ),
                       Text(
-                        '${WeekDateUtils.shortMonthDay(WeekDateUtils.parseIsoDate(state.selectedWeekStartIso))}–${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(state.selectedWeekStartIso, 5))} (${WeekDateUtils.relativeWeekBadge(state.selectedWeekStartIso, DateTime.now())})',
+                        '${WeekDateUtils.shortMonthDay(WeekDateUtils.parseIsoDate(state.selectedWeekStartIso))}–${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(state.selectedWeekStartIso, 6))} (${WeekDateUtils.relativeWeekBadge(state.selectedWeekStartIso, DateTime.now())})',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
