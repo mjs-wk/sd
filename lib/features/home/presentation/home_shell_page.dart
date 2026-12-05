@@ -17,6 +17,10 @@ class HomeShellPage extends StatefulWidget {
 
 class _HomeShellPageState extends State<HomeShellPage> {
   int _currentIndex = 0;
+  bool _sidebarHovered = false;
+  bool _sidebarPinned = false;
+
+  bool get _isSidebarExpanded => _sidebarPinned || _sidebarHovered;
 
   static const List<String> _titles = [
     '每日配車調度',
@@ -204,148 +208,253 @@ class _HomeShellPageState extends State<HomeShellPage> {
     AppState state,
     int warningCount,
   ) {
+    final expanded = _isSidebarExpanded;
+
     return Scaffold(
       body: Row(
         children: [
-          // Left Dark-Slate Sidebar Navigation
-          Container(
-            width: 236,
-            color: const Color(0xFF0F172A),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Brand Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 20, 16, 16),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.two_wheeler,
-                          color: Colors.white,
-                          size: 20,
+          // Left Dark-Slate Auto-Collapse Sidebar (Mode 2: Smooth Push Expand on Hover)
+          MouseRegion(
+            onEnter: (_) => setState(() => _sidebarHovered = true),
+            onExit: (_) => setState(() => _sidebarHovered = false),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 190),
+              curve: Curves.easeOutCubic,
+              width: expanded ? 236 : 68,
+              color: const Color(0xFF0F172A),
+              child: ClipRect(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Brand Header + Pin Toggle
+                    SizedBox(
+                      height: 68,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: SizedBox(
+                          width: 236,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF2563EB),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.two_wheeler,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        '機車調度管理',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      Text(
+                                        '電腦排班控制台 · v2.2',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Color(0xFF94A3B8),
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: _sidebarPinned ? '取消固定（改回自動收合）' : '固定展開側邊欄',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () =>
+                                      setState(() => _sidebarPinned = !_sidebarPinned),
+                                  icon: Icon(
+                                    _sidebarPinned
+                                        ? Icons.push_pin
+                                        : Icons.push_pin_outlined,
+                                    size: 17,
+                                    color: _sidebarPinned
+                                        ? const Color(0xFF60A5FA)
+                                        : const Color(0xFF94A3B8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '機車調度管理',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            Text(
-                              '電腦排班控制台 · v2.1',
-                              style: TextStyle(
-                                color: Color(0xFF94A3B8),
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(color: Color(0xFF1E293B), height: 1),
-                const SizedBox(height: 10),
-                // Navigation items
-                for (var i = 0; i < _navItems.length; i++)
-                  _SidebarNavItem(
-                    label: _navItems[i].label,
-                    icon: _currentIndex == i
-                        ? _navItems[i].selectedIcon
-                        : _navItems[i].icon,
-                    selected: _currentIndex == i,
-                    badgeCount: i == 0 ? warningCount : 0,
-                    onTap: () => setState(() => _currentIndex = i),
-                  ),
-                const Spacer(),
-                // Cloud Sync Status Box in Sidebar
-                Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF334155)),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: state.isCloudConfigured
-                                    ? const Color(0xFF22C55E)
-                                    : const Color(0xFFF59E0B),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                state.isCloudConfigured
-                                    ? 'Google 試算表已連線'
-                                    : '目前為本機存檔模式',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
+                    const Divider(color: Color(0xFF1E293B), height: 1),
+                    const SizedBox(height: 10),
+                    // 5 Navigation items
+                    for (var i = 0; i < _navItems.length; i++)
+                      _SidebarNavItem(
+                        label: _navItems[i].label,
+                        icon: _currentIndex == i
+                            ? _navItems[i].selectedIcon
+                            : _navItems[i].icon,
+                        selected: _currentIndex == i,
+                        expanded: expanded,
+                        badgeCount: i == 0 ? warningCount : 0,
+                        onTap: () => setState(() => _currentIndex = i),
+                      ),
+                    const Spacer(),
+                    // Cloud Sync Status Box (compact icon when collapsed, full card when expanded)
+                    if (!expanded)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Center(
+                          child: Tooltip(
+                            message: state.isCloudConfigured
+                                ? 'Google 試算表已連線（點擊設定）'
+                                : '本機存檔模式（點擊串接試算表）',
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => _openCloudDialog(context),
+                              child: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1E293B),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFF334155)),
+                                ),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    const Icon(
+                                      Icons.cloud_sync_outlined,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                    Positioned(
+                                      top: 7,
+                                      right: 7,
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: state.isCloudConfigured
+                                              ? const Color(0xFF22C55E)
+                                              : const Color(0xFFF59E0B),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          state.isCloudConfigured
-                              ? (state.cloudVersion > 0
-                                  ? '雲端版本 v${state.cloudVersion} · 防覆蓋保護中'
-                                  : '支援多人排隊鎖與版本防覆蓋')
-                              : '可串接 Google 試算表跨機同步',
-                          style: const TextStyle(
-                            color: Color(0xFF94A3B8),
-                            fontSize: 11,
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: () => _openCloudDialog(context),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: Color(0xFF475569)),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            icon: const Icon(Icons.cloud_sync_outlined, size: 15),
-                            label: const Text(
-                              '試算表同步設定',
-                              style: TextStyle(fontSize: 12),
+                      )
+                    else
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: SizedBox(
+                          width: 236,
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1E293B),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFF334155)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: state.isCloudConfigured
+                                              ? const Color(0xFF22C55E)
+                                              : const Color(0xFFF59E0B),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          state.isCloudConfigured
+                                              ? 'Google 試算表已連線'
+                                              : '目前為本機存檔模式',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    state.isCloudConfigured
+                                        ? (state.cloudVersion > 0
+                                            ? '雲端版本 v${state.cloudVersion} · 防覆蓋保護中'
+                                            : '支援多人排隊鎖與版本防覆蓋')
+                                        : '可串接 Google 試算表跨機同步',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFF94A3B8),
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _openCloudDialog(context),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Colors.white,
+                                        side:
+                                            const BorderSide(color: Color(0xFF475569)),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.cloud_sync_outlined,
+                                        size: 15,
+                                      ),
+                                      label: const Text(
+                                        '試算表同步設定',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
           // Right Main Workspace
@@ -457,6 +566,7 @@ class _SidebarNavItem extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
+    required this.expanded,
     required this.onTap,
     this.badgeCount = 0,
   });
@@ -464,12 +574,13 @@ class _SidebarNavItem extends StatelessWidget {
   final String label;
   final IconData icon;
   final bool selected;
+  final bool expanded;
   final VoidCallback onTap;
   final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final item = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       child: Material(
         color: selected ? const Color(0xFF1D4ED8) : Colors.transparent,
@@ -477,47 +588,63 @@ class _SidebarNavItem extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 19,
-                  color: selected ? Colors.white : const Color(0xFF94A3B8),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? Colors.white : const Color(0xFFCBD5E1),
-                    ),
-                  ),
-                ),
-                if (badgeCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '$badgeCount',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            child: SizedBox(
+              width: 216,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                child: Row(
+                  children: [
+                    Badge(
+                      isLabelVisible: !expanded && badgeCount > 0,
+                      label: Text('$badgeCount'),
+                      child: Icon(
+                        icon,
+                        size: 20,
+                        color: selected ? Colors.white : const Color(0xFF94A3B8),
                       ),
                     ),
-                  ),
-              ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          color: selected ? Colors.white : const Color(0xFFCBD5E1),
+                        ),
+                      ),
+                    ),
+                    if (expanded && badgeCount > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$badgeCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
+
+    if (expanded) return item;
+    return Tooltip(message: label, child: item);
   }
 }

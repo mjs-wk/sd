@@ -152,13 +152,20 @@ void main() {
     expect(find.text('每日配車與收班明細'), findsOneWidget);
   });
 
-  testWidgets('Desktop console layout renders sidebar and tables cleanly', (WidgetTester tester) async {
+  testWidgets('Desktop console layout renders hover-expand sidebar and tables cleanly', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const ScooterDispatchApp());
+
+    // Hover over the collapsed left icon rail to trigger push-expand sidebar
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+    await gesture.moveTo(const Offset(34, 120));
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('電腦排班控制台'), findsOneWidget);
     expect(find.text('試算表同步設定'), findsOneWidget);
