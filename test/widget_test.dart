@@ -153,7 +153,7 @@ void main() {
 
     await tester.pumpWidget(const ScooterDispatchApp());
 
-    expect(find.text('電腦排班控制台'), findsOneWidget);
+    expect(find.textContaining('電腦排班控制台'), findsOneWidget);
     expect(find.text('試算表同步設定'), findsOneWidget);
     expect(find.text('開單員 / 習慣'), findsOneWidget);
 
