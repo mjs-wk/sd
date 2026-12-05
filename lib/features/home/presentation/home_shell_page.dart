@@ -246,7 +246,7 @@ class _HomeShellPageState extends State<HomeShellPage> {
                               ),
                             ),
                             Text(
-                              '電腦排班控制台 · v1.9',
+                              '電腦排班控制台 · v2.0',
                               style: TextStyle(
                                 color: Color(0xFF94A3B8),
                                 fontSize: 11,

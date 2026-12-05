@@ -170,7 +170,8 @@ void main() {
 
     await tester.tap(find.text('機車車隊管理'));
     await tester.pumpAndSettle();
-    expect(find.text('車牌號碼'), findsOneWidget);
+    expect(find.text('車位方塊牆'), findsOneWidget);
+    expect(find.text('分區車庫（拖曳報修）'), findsOneWidget);
 
     await tester.tap(find.text('開單人員管理'));
     await tester.pumpAndSettle();

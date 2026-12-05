@@ -560,6 +560,35 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void addScooterMileage(String scooterId, double deltaKm) {
+    _scooters = _scooters.map((s) {
+      if (s.id != scooterId) return s;
+      final nextMonthly =
+          double.parse((s.monthlyMileageKm + deltaKm).clamp(0.0, 99999.0).toStringAsFixed(1));
+      final nextOdo =
+          double.parse((s.totalOdometerKm + deltaKm).clamp(0.0, 999999.0).toStringAsFixed(1));
+      return s.copyWith(
+        monthlyMileageKm: nextMonthly,
+        totalOdometerKm: nextOdo,
+      );
+    }).toList();
+    _reEvaluateAssignments();
+    _persistLocal();
+    notifyListeners();
+  }
+
+  void setScooterStatus(String scooterId, ScooterStatus status) {
+    var changed = false;
+    _scooters = _scooters.map((s) {
+      if (s.id != scooterId || s.status == status) return s;
+      changed = true;
+      return s.copyWith(status: status);
+    }).toList();
+    if (changed) {
+      runAutoDispatch(keepLocks: true);
+    }
+  }
+
   void updateScooter(Scooter updated) {
     _scooters = _scooters.map((s) => s.id == updated.id ? updated : s).toList();
     runAutoDispatch(keepLocks: true);
