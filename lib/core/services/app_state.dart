@@ -457,21 +457,27 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void manualAssignScooter(
+  bool isScooterLocked(String scooterId) =>
+      _assignments.any((a) => a.scooterId == scooterId && a.isLocked);
+
+  bool manualAssignScooter(
     String officerId,
     String targetScooterId, {
     bool lockAssigned = false,
   }) {
     final idxA = _assignments.indexWhere((a) => a.officerId == officerId);
-    if (idxA == -1) return;
+    if (idxA == -1) return false;
 
     final currentA = _assignments[idxA];
-    if (currentA.scooterId == targetScooterId) return;
+    if (currentA.scooterId == targetScooterId) return false;
+    if (currentA.isLocked) return false;
 
     final idxB = _assignments.indexWhere((a) => a.scooterId == targetScooterId);
+    if (idxB != -1 && _assignments[idxB].isLocked) return false;
+
     final targetScooter = scooterById(targetScooterId);
     final oldScooterA = scooterById(currentA.scooterId);
-    if (targetScooter == null) return;
+    if (targetScooter == null) return false;
 
     final avgProjected = averageProjectedMonthlyKm;
     final updated = List<DispatchAssignment>.from(_assignments);
@@ -510,6 +516,7 @@ class AppState extends ChangeNotifier {
     _assignments = updated;
     _persistLocal();
     notifyListeners();
+    return true;
   }
 
   void updateRuleConfig(DispatchRuleConfig nextConfig) {

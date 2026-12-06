@@ -127,6 +127,37 @@ void main() {
       expect(byOfficer['o2'], 's_low');
       expect(byOfficer['o1'], 's_high');
     });
+
+    test('Locked assignment blocks both manual swap and auto-dispatch reassignment', () {
+      final state = AppState(enablePersistence: false);
+      final first = state.assignments[0];
+      final second = state.assignments[1];
+      final standby = state.standbyScooters.first;
+
+      // Lock first assignment
+      state.toggleLockAssignment(first.officerId);
+      expect(state.isScooterLocked(first.scooterId), isTrue);
+
+      // Blocked: assigning a standby scooter to locked officer
+      expect(state.manualAssignScooter(first.officerId, standby.id), isFalse);
+      // Blocked: swapping another officer into locked officer's scooter
+      expect(state.manualAssignScooter(second.officerId, first.scooterId), isFalse);
+
+      // Auto-dispatch preserves locked pair
+      state.runAutoDispatch(keepLocks: true);
+      final afterAuto =
+          state.assignments.firstWhere((a) => a.officerId == first.officerId);
+      expect(afterAuto.scooterId, first.scooterId);
+      expect(afterAuto.isLocked, isTrue);
+
+      // Unlocking restores manual swap
+      state.toggleLockAssignment(first.officerId);
+      expect(state.isScooterLocked(first.scooterId), isFalse);
+      expect(state.manualAssignScooter(first.officerId, standby.id), isTrue);
+      final afterSwap =
+          state.assignments.firstWhere((a) => a.officerId == first.officerId);
+      expect(afterSwap.scooterId, standby.id);
+    });
   });
 
   testWidgets('Full prototype renders all 4 tabs cleanly on mobile', (WidgetTester tester) async {

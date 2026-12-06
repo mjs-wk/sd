@@ -81,6 +81,17 @@ class _DispatchPageState extends State<DispatchPage> {
     }).toList();
   }
 
+  void _showLockedHint(BuildContext context, String officerName) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('$officerName 的配車已鎖定，請先點右上角鎖頭解鎖再換車'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   void _performScooterAssign(
     BuildContext context,
     AppState state,
@@ -106,7 +117,18 @@ class _DispatchPageState extends State<DispatchPage> {
         ? null
         : state.officerById(sourceAssignment.officerId);
 
-    state.manualAssignScooter(targetOfficerId, incomingScooterId);
+    if (targetAssignment.isLocked) {
+      _showLockedHint(context, targetOfficer?.name ?? '此人員');
+      return;
+    }
+    if (sourceAssignment != null && sourceAssignment.isLocked) {
+      _showLockedHint(context, sourceOfficer?.name ?? '來源人員');
+      return;
+    }
+
+    final changed =
+        state.manualAssignScooter(targetOfficerId, incomingScooterId);
+    if (!changed) return;
     setState(() => _selectedScooterId = null);
 
     final String message;
@@ -135,6 +157,17 @@ class _DispatchPageState extends State<DispatchPage> {
     required String scooterId,
     String? targetOfficerId,
   }) {
+    if (targetOfficerId != null) {
+      final target = state.assignments
+          .where((a) => a.officerId == targetOfficerId)
+          .firstOrNull;
+      if (target != null && target.isLocked) {
+        final name = state.officerById(targetOfficerId)?.name ?? '此人員';
+        _showLockedHint(context, name);
+        return;
+      }
+    }
+
     if (_selectedScooterId != null &&
         targetOfficerId != null &&
         _selectedScooterId != scooterId) {
@@ -152,9 +185,10 @@ class _DispatchPageState extends State<DispatchPage> {
     final config = state.ruleConfig;
     final filtered = _filterAssignments(state);
 
-    // Clear stale tap selection if scooter disappeared
+    // Clear stale tap selection if scooter disappeared or got locked
     if (_selectedScooterId != null &&
-        state.scooterById(_selectedScooterId) == null) {
+        (state.scooterById(_selectedScooterId) == null ||
+            state.isScooterLocked(_selectedScooterId!))) {
       _selectedScooterId = null;
     }
 
@@ -873,7 +907,8 @@ class _DispatchPageState extends State<DispatchPage> {
     final isOverQuota = remainingKm < 0;
 
     return DragTarget<String>(
-      onWillAcceptWithDetails: (details) => details.data != scooter.id,
+      onWillAcceptWithDetails: (details) =>
+          !a.isLocked && details.data != scooter.id,
       onAcceptWithDetails: (details) =>
           _performScooterAssign(context, state, a.officerId, details.data),
       builder: (context, candidateData, rejectedData) {
@@ -898,7 +933,22 @@ class _DispatchPageState extends State<DispatchPage> {
             ? const Color(0xFFEFF6FF)
             : a.hasWarning
                 ? const Color(0xFFFEF2F2)
-                : Colors.white;
+                : a.isLocked
+                    ? const Color(0xFFF8FBFF)
+                    : Colors.white;
+
+        final pillContent = _buildScooterPillContent(
+          scooter: scooter,
+          accent: accent,
+          remainingKm: remainingKm,
+          isOverQuota: isOverQuota,
+          config: config,
+          isSelected: isSelected,
+          isLocked: a.isLocked,
+          interactiveBattery: true,
+          onBatteryChanged: (bars) =>
+              state.updateScooterBattery(scooter.id, bars),
+        );
 
         return InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -951,9 +1001,16 @@ class _DispatchPageState extends State<DispatchPage> {
                     ),
                     InkWell(
                       borderRadius: BorderRadius.circular(6),
-                      onTap: () => state.toggleLockAssignment(a.officerId),
+                      onTap: () {
+                        if (!a.isLocked && _selectedScooterId == scooter.id) {
+                          setState(() => _selectedScooterId = null);
+                        }
+                        state.toggleLockAssignment(a.officerId);
+                      },
                       child: Tooltip(
-                        message: a.isLocked ? '取消鎖定' : '鎖定此配對',
+                        message: a.isLocked
+                            ? '已鎖定（自動與手動皆不會換車，點此解鎖）'
+                            : '鎖定此配對（防止自動配車與手動誤換）',
                         child: Padding(
                           padding: const EdgeInsets.all(3),
                           child: Icon(
@@ -969,15 +1026,19 @@ class _DispatchPageState extends State<DispatchPage> {
                     const SizedBox(width: 2),
                     InkWell(
                       borderRadius: BorderRadius.circular(6),
-                      onTap: () => _openSwapScooterDialog(context, state, a),
+                      onTap: a.isLocked
+                          ? () => _showLockedHint(context, officer.name)
+                          : () => _openSwapScooterDialog(context, state, a),
                       child: Tooltip(
-                        message: '開啟清單換車',
+                        message: a.isLocked ? '已鎖定（請先解鎖再換車）' : '開啟清單換車',
                         child: Padding(
                           padding: const EdgeInsets.all(3),
                           child: Icon(
                             Icons.swap_horiz,
                             size: 16,
-                            color: Colors.grey.shade600,
+                            color: a.isLocked
+                                ? Colors.grey.shade300
+                                : Colors.grey.shade600,
                           ),
                         ),
                       ),
@@ -992,57 +1053,55 @@ class _DispatchPageState extends State<DispatchPage> {
                   style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 8),
-                // Draggable Scooter Capsule
-                Draggable<String>(
-                  data: scooter.id,
-                  feedback: Material(
-                    elevation: 8,
-                    borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(
-                      width: 224,
+                // Scooter Capsule (Draggable only when unlocked)
+                if (a.isLocked)
+                  GestureDetector(
+                    onTap: () => _showLockedHint(context, officer.name),
+                    child: pillContent,
+                  )
+                else
+                  Draggable<String>(
+                    data: scooter.id,
+                    feedback: Material(
+                      elevation: 8,
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox(
+                        width: 224,
+                        child: _buildScooterPillContent(
+                          scooter: scooter,
+                          accent: accent,
+                          remainingKm: remainingKm,
+                          isOverQuota: isOverQuota,
+                          config: config,
+                          isSelected: true,
+                          isLocked: false,
+                          interactiveBattery: false,
+                        ),
+                      ),
+                    ),
+                    childWhenDragging: Opacity(
+                      opacity: 0.32,
                       child: _buildScooterPillContent(
                         scooter: scooter,
                         accent: accent,
                         remainingKm: remainingKm,
                         isOverQuota: isOverQuota,
                         config: config,
-                        isSelected: true,
+                        isSelected: false,
+                        isLocked: false,
                         interactiveBattery: false,
                       ),
                     ),
-                  ),
-                  childWhenDragging: Opacity(
-                    opacity: 0.32,
-                    child: _buildScooterPillContent(
-                      scooter: scooter,
-                      accent: accent,
-                      remainingKm: remainingKm,
-                      isOverQuota: isOverQuota,
-                      config: config,
-                      isSelected: false,
-                      interactiveBattery: false,
+                    child: GestureDetector(
+                      onTap: () => _handleScooterPillTap(
+                        context,
+                        state,
+                        scooterId: scooter.id,
+                        targetOfficerId: a.officerId,
+                      ),
+                      child: pillContent,
                     ),
                   ),
-                  child: GestureDetector(
-                    onTap: () => _handleScooterPillTap(
-                      context,
-                      state,
-                      scooterId: scooter.id,
-                      targetOfficerId: a.officerId,
-                    ),
-                    child: _buildScooterPillContent(
-                      scooter: scooter,
-                      accent: accent,
-                      remainingKm: remainingKm,
-                      isOverQuota: isOverQuota,
-                      config: config,
-                      isSelected: isSelected,
-                      interactiveBattery: true,
-                      onBatteryChanged: (bars) =>
-                          state.updateScooterBattery(scooter.id, bars),
-                    ),
-                  ),
-                ),
                 if (a.hasWarning) ...[
                   const SizedBox(height: 6),
                   Container(
@@ -1081,6 +1140,7 @@ class _DispatchPageState extends State<DispatchPage> {
     required bool isOverQuota,
     required DispatchRuleConfig config,
     required bool isSelected,
+    required bool isLocked,
     required bool interactiveBattery,
     ValueChanged<int>? onBatteryChanged,
   }) {
@@ -1161,11 +1221,18 @@ class _DispatchPageState extends State<DispatchPage> {
                                 interactiveBattery ? onBatteryChanged : null,
                           ),
                   ),
-                  Icon(
-                    Icons.drag_indicator,
-                    size: 15,
-                    color: Colors.grey.shade400,
-                  ),
+                  if (isLocked)
+                    const Icon(
+                      Icons.lock_outline,
+                      size: 14,
+                      color: Color(0xFF2563EB),
+                    )
+                  else
+                    Icon(
+                      Icons.drag_indicator,
+                      size: 15,
+                      color: Colors.grey.shade400,
+                    ),
                 ],
               ),
             ],
@@ -2193,6 +2260,10 @@ class _SwapScooterDialogState extends State<_SwapScooterDialog> {
       for (final a in state.assignments)
         a.scooterId: state.officerById(a.officerId)?.name ?? '',
     };
+    final lockedScooterIds = {
+      for (final a in state.assignments)
+        if (a.isLocked) a.scooterId,
+    };
 
     final candidates = state.scooters.where((s) {
       if (s.status != ScooterStatus.available) return false;
@@ -2235,6 +2306,7 @@ class _SwapScooterDialogState extends State<_SwapScooterDialog> {
                 itemBuilder: (context, index) {
                   final s = candidates[index];
                   final ownerName = assignedOwnerByScooter[s.id];
+                  final isLockedOwner = lockedScooterIds.contains(s.id);
                   final violatesBattery = s.modelType.isSwapRestricted &&
                       s.batteryBars <= config.restrictedLowBatteryThreshold &&
                       widget.areaDistanceKm >
@@ -2242,6 +2314,7 @@ class _SwapScooterDialogState extends State<_SwapScooterDialog> {
 
                   return ListTile(
                     dense: true,
+                    enabled: !isLockedOwner,
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     title: Row(
@@ -2252,7 +2325,23 @@ class _SwapScooterDialogState extends State<_SwapScooterDialog> {
                         ),
                         const SizedBox(width: 6),
                         ModelBadge(modelType: s.modelType, compact: true),
-                        if (violatesBattery) ...[
+                        if (isLockedOwner) ...[
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.lock,
+                            size: 13,
+                            color: Color(0xFF2563EB),
+                          ),
+                          const SizedBox(width: 2),
+                          const Text(
+                            '已鎖定',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF2563EB),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ] else if (violatesBattery) ...[
                           const SizedBox(width: 6),
                           const Text(
                             '低電超距',
@@ -2286,16 +2375,22 @@ class _SwapScooterDialogState extends State<_SwapScooterDialog> {
                           Text(
                             ownerName == null || ownerName.isEmpty
                                 ? '目前備用'
-                                : '與 $ownerName 互換',
+                                : isLockedOwner
+                                    ? '$ownerName 已鎖定（無法互換）'
+                                    : '與 $ownerName 互換',
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: Colors.grey.shade600,
+                              color: isLockedOwner
+                                  ? const Color(0xFF2563EB)
+                                  : Colors.grey.shade600,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    onTap: () => Navigator.of(context).pop(s.id),
+                    onTap: isLockedOwner
+                        ? null
+                        : () => Navigator.of(context).pop(s.id),
                   );
                 },
               ),
