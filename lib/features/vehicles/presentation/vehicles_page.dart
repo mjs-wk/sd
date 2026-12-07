@@ -125,6 +125,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
             children: [
               // Top Garage Control Bar
               Container(
+                width: double.infinity,
                 color: Colors.white,
                 padding: EdgeInsets.fromLTRB(
                   isDesktop ? 20 : 14,

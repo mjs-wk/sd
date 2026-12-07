@@ -418,7 +418,82 @@ class _DispatchPageState extends State<DispatchPage> {
     final isViewingToday = state.selectedDateIso == todayIso;
     final lockedCount = state.assignments.where((a) => a.isLocked).length;
 
+    final modeGroup = Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SelectablePill(
+          label: '配車方塊牆',
+          icon: Icons.grid_view_rounded,
+          selected: _viewMode == _DispatchViewMode.wall,
+          onTap: () => setState(() => _viewMode = _DispatchViewMode.wall),
+        ),
+        SelectablePill(
+          label: '安全分區看板',
+          icon: Icons.view_agenda_outlined,
+          selected: _viewMode == _DispatchViewMode.zones,
+          onTap: () => setState(() => _viewMode = _DispatchViewMode.zones),
+        ),
+        SelectablePill(
+          label: '${config.departTime} 領車大字板',
+          icon: Icons.vpn_key_outlined,
+          selected: _viewMode == _DispatchViewMode.morning,
+          onTap: () => setState(() {
+            _viewMode = _DispatchViewMode.morning;
+            _selectedScooterId = null;
+          }),
+        ),
+      ],
+    );
+
+    final searchAndFilters = Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SizedBox(
+          width: isDesktop ? 210 : double.infinity,
+          child: TextField(
+            decoration: const InputDecoration(
+              hintText: '搜尋姓名、路段、車牌...',
+              prefixIcon: Icon(Icons.search, size: 18),
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+        ),
+        _buildFilterChip(
+          '全部 (${state.assignments.length})',
+          _DispatchFilter.all,
+        ),
+        _buildFilterChip('GO 新車型', _DispatchFilter.restricted),
+        _buildFilterChip(
+          '低電 ≤${config.restrictedLowBatteryThreshold}格',
+          _DispatchFilter.lowBattery,
+        ),
+        _buildFilterChip(
+          '衝突 (${state.warningAssignmentCount})',
+          _DispatchFilter.warnings,
+        ),
+        _buildFilterChip(
+          '已鎖定 ($lockedCount)',
+          _DispatchFilter.locked,
+        ),
+        if (lockedCount > 0)
+          TextButton.icon(
+            onPressed: state.unlockAllAssignments,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            icon: const Icon(Icons.lock_open, size: 15),
+            label: const Text('全部解鎖', style: TextStyle(fontSize: 12)),
+          ),
+      ],
+    );
+
     return Container(
+      width: double.infinity,
       color: Colors.white,
       padding: EdgeInsets.fromLTRB(
         isDesktop ? 20 : 14,
@@ -427,68 +502,58 @@ class _DispatchPageState extends State<DispatchPage> {
         10,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Row 1: 3-Mode Switcher + Primary Actions
+          // Row 1: Mode Switcher (left) + Primary Actions (right)
           Wrap(
-            spacing: 8,
+            alignment:
+                isDesktop ? WrapAlignment.spaceBetween : WrapAlignment.start,
+            spacing: 12,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SelectablePill(
-                label: '配車方塊牆',
-                icon: Icons.grid_view_rounded,
-                selected: _viewMode == _DispatchViewMode.wall,
-                onTap: () => setState(() => _viewMode = _DispatchViewMode.wall),
-              ),
-              SelectablePill(
-                label: '安全分區看板',
-                icon: Icons.view_agenda_outlined,
-                selected: _viewMode == _DispatchViewMode.zones,
-                onTap: () => setState(() => _viewMode = _DispatchViewMode.zones),
-              ),
-              SelectablePill(
-                label: '${config.departTime} 領車大字板',
-                icon: Icons.vpn_key_outlined,
-                selected: _viewMode == _DispatchViewMode.morning,
-                onTap: () => setState(() {
-                  _viewMode = _DispatchViewMode.morning;
-                  _selectedScooterId = null;
-                }),
-              ),
-              const SizedBox(width: 4),
+              modeGroup,
               _buildActionButtons(context, state, config),
             ],
           ),
           const SizedBox(height: 8),
-          // Row 2: Week + Day selector
+          // Row 2: Week/Days (left) + Search/Filters (right on wide screens, wraps cleanly on medium)
           if (isDesktop)
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _buildWeekPickerChip(context, state),
-                if (!isViewingToday)
-                  FilledButton.tonalIcon(
-                    onPressed: () => state.setSelectedDate(DateTime.now()),
-                    style: FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    icon: const Icon(Icons.today, size: 15),
-                    label: const Text('回今天', style: TextStyle(fontSize: 12)),
-                  ),
-                for (var i = 0; i < MockDataSeed.weekdayLabels.length; i++)
-                  SelectablePill(
-                    label:
-                        '${MockDataSeed.weekdayLabels[i]} ${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(state.selectedWeekStartIso, i))}',
-                    selected: state.selectedDayIndex == i,
-                    onTap: () {
-                      setState(() => _selectedScooterId = null);
-                      state.setSelectedDay(i);
-                    },
-                  ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _buildWeekPickerChip(context, state),
+                    if (!isViewingToday)
+                      FilledButton.tonalIcon(
+                        onPressed: () => state.setSelectedDate(DateTime.now()),
+                        style: FilledButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        icon: const Icon(Icons.today, size: 15),
+                        label: const Text('回今天', style: TextStyle(fontSize: 12)),
+                      ),
+                    for (var i = 0; i < MockDataSeed.weekdayLabels.length; i++)
+                      SelectablePill(
+                        label:
+                            '${MockDataSeed.weekdayLabels[i]} ${WeekDateUtils.shortMonthDay(WeekDateUtils.dateForWeekDay(state.selectedWeekStartIso, i))}',
+                        selected: state.selectedDayIndex == i,
+                        onTap: () {
+                          setState(() => _selectedScooterId = null);
+                          state.setSelectedDay(i);
+                        },
+                      ),
+                  ],
+                ),
+                searchAndFilters,
               ],
             )
           else ...[
@@ -530,53 +595,9 @@ class _DispatchPageState extends State<DispatchPage> {
                 }),
               ),
             ),
+            const SizedBox(height: 8),
+            searchAndFilters,
           ],
-          const SizedBox(height: 8),
-          // Row 3: Search + Filter pills
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: isDesktop ? 240 : double.infinity,
-                child: TextField(
-                  decoration: const InputDecoration(
-                    hintText: '搜尋姓名、路段、車牌...',
-                    prefixIcon: Icon(Icons.search, size: 18),
-                  ),
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                ),
-              ),
-              _buildFilterChip(
-                '全部 (${state.assignments.length})',
-                _DispatchFilter.all,
-              ),
-              _buildFilterChip('GO 新車型', _DispatchFilter.restricted),
-              _buildFilterChip(
-                '低電 ≤${config.restrictedLowBatteryThreshold}格',
-                _DispatchFilter.lowBattery,
-              ),
-              _buildFilterChip(
-                '衝突 (${state.warningAssignmentCount})',
-                _DispatchFilter.warnings,
-              ),
-              _buildFilterChip(
-                '已鎖定 ($lockedCount)',
-                _DispatchFilter.locked,
-              ),
-              if (lockedCount > 0)
-                TextButton.icon(
-                  onPressed: state.unlockAllAssignments,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  icon: const Icon(Icons.lock_open, size: 15),
-                  label: const Text('全部解鎖', style: TextStyle(fontSize: 12)),
-                ),
-            ],
-          ),
         ],
       ),
     );
