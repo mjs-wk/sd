@@ -70,7 +70,13 @@ class _RosterPageState extends State<RosterPage> {
     final next2MonIso = WeekDateUtils.shiftWeek(baseMonIso, 2);
     final weekBadge = WeekDateUtils.relativeWeekBadge(weekIso, now);
     final hasWeekData = state.hasRosterForWeek(weekIso);
-    final districts = state.areas.map((a) => a.district).toSet().toList();
+    final districts = <String>{
+      ...PatrolArea.nanxiZones,
+      for (final a in state.areas)
+        if (!PatrolArea.nanxiZones.contains(a.district) &&
+            a.district.trim().isNotEmpty)
+          a.district,
+    }.toList();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -282,7 +288,7 @@ class _RosterPageState extends State<RosterPage> {
                                 decoration: InputDecoration(
                                   hintText: _subTabIndex == 0
                                       ? '搜尋開單員姓名、工號或區域...'
-                                      : '搜尋路段編號、名稱或行政區...',
+                                      : '搜尋路段編號、名稱或五大區...',
                                   prefixIcon: const Icon(Icons.search, size: 18),
                                 ),
                                 onChanged: (v) => setState(() => _search = v),
@@ -1025,8 +1031,17 @@ class _RosterPageState extends State<RosterPage> {
     final nextCode = 'A${(state.areas.length + 1).toString().padLeft(2, '0')}';
     final codeCtrl = TextEditingController(text: existing?.code ?? nextCode);
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final districtCtrl =
-        TextEditingController(text: existing?.district ?? '中正區');
+    final zoneOptions = <String>[
+      ...PatrolArea.nanxiZones,
+      if (existing != null &&
+          existing.district.trim().isNotEmpty &&
+          !PatrolArea.nanxiZones.contains(existing.district))
+        existing.district,
+    ];
+    var selectedZone =
+        existing != null && zoneOptions.contains(existing.district)
+            ? existing.district
+            : PatrolArea.nanxiZones.first;
     var distKm = existing?.distanceFromCompanyKm ?? 2.0;
     var patrolKm = existing?.basePatrolKm ?? 28.0;
 
@@ -1056,11 +1071,24 @@ class _RosterPageState extends State<RosterPage> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: TextField(
-                            controller: districtCtrl,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: selectedZone,
                             decoration: const InputDecoration(
-                              labelText: '行政區（如中正區）',
+                              labelText: '南西場五大區',
                             ),
+                            items: zoneOptions
+                                .map(
+                                  (z) => DropdownMenuItem(
+                                    value: z,
+                                    child: Text(z),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                setModalState(() => selectedZone = v);
+                              }
+                            },
                           ),
                         ),
                       ],
@@ -1108,23 +1136,20 @@ class _RosterPageState extends State<RosterPage> {
                     final code = codeCtrl.text.trim().isEmpty
                         ? nextCode
                         : codeCtrl.text.trim().toUpperCase();
-                    final dist = districtCtrl.text.trim().isEmpty
-                        ? '中正區'
-                        : districtCtrl.text.trim();
                     Navigator.of(context).pop(
                       existing == null
                           ? PatrolArea(
                               id: 'area_${DateTime.now().millisecondsSinceEpoch}',
                               code: code,
                               name: name,
-                              district: dist,
+                              district: selectedZone,
                               distanceFromCompanyKm: distKm,
                               basePatrolKm: patrolKm,
                             )
                           : existing.copyWith(
                               code: code,
                               name: name,
-                              district: dist,
+                              district: selectedZone,
                               distanceFromCompanyKm: distKm,
                               basePatrolKm: patrolKm,
                             ),
@@ -1141,7 +1166,6 @@ class _RosterPageState extends State<RosterPage> {
 
     codeCtrl.dispose();
     nameCtrl.dispose();
-    districtCtrl.dispose();
 
     if (result != null) {
       if (existing == null) {
@@ -1202,7 +1226,13 @@ class _AreaTilePickerDialogState extends State<_AreaTilePickerDialog> {
 
     final emptyCount =
         state.areas.where((a) => !assignedByArea.containsKey(a.id)).length;
-    final districts = state.areas.map((a) => a.district).toSet().toList();
+    final districts = <String>{
+      ...PatrolArea.nanxiZones,
+      for (final a in state.areas)
+        if (!PatrolArea.nanxiZones.contains(a.district) &&
+            a.district.trim().isNotEmpty)
+          a.district,
+    }.toList();
 
     final q = _search.trim().toLowerCase();
     final filteredAreas = state.areas.where((a) {
@@ -1302,7 +1332,7 @@ class _AreaTilePickerDialogState extends State<_AreaTilePickerDialog> {
                         width: dialogWidth >= 680 ? 250 : double.infinity,
                         child: TextField(
                           decoration: const InputDecoration(
-                            hintText: '搜尋編號 (A01~A50)、路名或行政區...',
+                            hintText: '搜尋編號 (A01~A50)、路名或五大區...',
                             prefixIcon: Icon(Icons.search, size: 18),
                           ),
                           onChanged: (v) => setState(() => _search = v),

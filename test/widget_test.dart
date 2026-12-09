@@ -61,7 +61,7 @@ void main() {
         id: 'a1',
         code: 'A01',
         name: '和平西路二段',
-        district: '中正區',
+        district: '古亭區',
         distanceFromCompanyKm: 0.5,
         basePatrolKm: 20,
       );
@@ -218,6 +218,11 @@ void main() {
     await tester.tap(find.textContaining('區域路段庫'));
     await tester.pumpAndSettle();
     expect(find.text('新增區域路段'), findsOneWidget);
+    expect(find.text('西門區'), findsWidgets);
+    expect(find.text('南陽區'), findsWidgets);
+    expect(find.text('古亭區'), findsWidgets);
+    expect(find.text('大同區'), findsWidgets);
+    expect(find.text('大同中山區'), findsWidgets);
 
     await tester.tap(find.text('機車車隊管理'));
     await tester.pumpAndSettle();

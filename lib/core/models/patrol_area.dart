@@ -11,6 +11,40 @@ enum DistanceTier {
 }
 
 class PatrolArea {
+  static const List<String> nanxiZones = [
+    '西門區',
+    '南陽區',
+    '古亭區',
+    '大同區',
+    '大同中山區',
+  ];
+
+  /// Maps legacy Taipei administrative district placeholders to 南西場's 5 operational zones.
+  static String normalizeZone(String rawZone, {String areaCode = '', String areaName = ''}) {
+    final trimmed = rawZone.trim();
+    if (nanxiZones.contains(trimmed)) return trimmed;
+    if (trimmed == '萬華區') return '西門區';
+    if (trimmed == '中山區') return '大同中山區';
+    if (trimmed == '中正區' || trimmed.isEmpty) {
+      if (areaName.contains('台北車站') ||
+          areaName.contains('襄陽') ||
+          areaName.contains('公園路') ||
+          areaName.contains('重慶南路一段') ||
+          areaName.contains('寶慶') ||
+          areaName.contains('衡陽') ||
+          areaName.contains('市民大道')) {
+        return '南陽區';
+      }
+      if (areaName.contains('中山堂') ||
+          areaName.contains('延平南路') ||
+          areaName.contains('小南門')) {
+        return '西門區';
+      }
+      return '古亭區';
+    }
+    return trimmed;
+  }
+
   const PatrolArea({
     required this.id,
     required this.code,

@@ -417,11 +417,17 @@ class CloudSyncService {
     final areasRaw = (map['areas'] as List<dynamic>? ?? []);
     final areas = areasRaw.map((e) {
       final m = Map<String, dynamic>.from(e as Map);
+      final code = m['code']?.toString() ?? '';
+      final name = m['name']?.toString() ?? '';
       return PatrolArea(
         id: m['id']?.toString() ?? '',
-        code: m['code']?.toString() ?? '',
-        name: m['name']?.toString() ?? '',
-        district: m['district']?.toString() ?? '',
+        code: code,
+        name: name,
+        district: PatrolArea.normalizeZone(
+          m['district']?.toString() ?? '',
+          areaCode: code,
+          areaName: name,
+        ),
         distanceFromCompanyKm: asDouble(m['distanceFromCompanyKm'], 1.0),
         basePatrolKm: asDouble(m['basePatrolKm'], 30.0),
       );
