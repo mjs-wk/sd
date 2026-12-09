@@ -70,9 +70,7 @@ class _DispatchPageState extends State<DispatchPage> {
       if (q.isNotEmpty) {
         final match = officer.name.toLowerCase().contains(q) ||
             officer.employeeNo.toLowerCase().contains(q) ||
-            area.name.toLowerCase().contains(q) ||
-            area.code.toLowerCase().contains(q) ||
-            area.district.toLowerCase().contains(q) ||
+            area.matchesQuery(q) ||
             scooter.plateNumber.toLowerCase().contains(q) ||
             scooter.modelType.label.toLowerCase().contains(q);
         if (!match) return false;
@@ -1067,11 +1065,16 @@ class _DispatchPageState extends State<DispatchPage> {
                   ],
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  '[${area.code}] ${area.name} · 估 ${a.estimatedDailyKm.toStringAsFixed(1)}km',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                Tooltip(
+                  message: area.routes.isEmpty
+                      ? '[${area.code}] ${area.name}'
+                      : '[${area.code}] ${area.name}（共 ${area.routeCount} 條路）\n${area.routesSummary}',
+                  child: Text(
+                    '[${area.code}] ${area.name}${area.routeCount > 0 ? ' (${area.routeCount}條路)' : ''} · 估 ${a.estimatedDailyKm.toStringAsFixed(1)}km',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 // Scooter Capsule (Draggable only when unlocked)

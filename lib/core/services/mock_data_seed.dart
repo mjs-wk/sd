@@ -126,16 +126,73 @@ class MockDataSeed {
       ('敦煌路西段（最遠）', '大同區', 8.5, 44),
     ];
 
+    const sampleRoutesByCode = <String, List<String>>{
+      'A01': [
+        '和平西路二段北側',
+        '博愛路南段',
+        '泉州街北段',
+        '寧波西街西段',
+        '南海路西側',
+        '重慶南路二段巷',
+        '汀州路一段北',
+        '廈門街北側',
+      ],
+      'A20': [
+        '漢中街',
+        '成都路',
+        '昆明街',
+        '峨眉街',
+        '武昌街二段',
+        '西寧南路',
+        '康定路北段',
+        '內江街',
+      ],
+      'A25': [
+        '忠孝西路一段',
+        '南陽街',
+        '許昌街',
+        '信陽街',
+        '懷寧街',
+        '公園路',
+        '館前路',
+        '青島西路',
+      ],
+    };
+
+    const zoneSubRoadPool = <String, List<String>>{
+      '古亭區': ['和平西路二段', '南海路', '泉州街', '牯嶺街', '南昌路二段', '羅斯福路二段', '三元街', '重慶南路三段', '同安街', '金門街'],
+      '西門區': ['漢中街', '成都路', '昆明街', '峨眉街', '康定路', '廣州街', '西園路一段', '莒光路', '艋舺大道', '內江街'],
+      '南陽區': ['南陽街', '許昌街', '寶慶路', '衡陽路', '襄陽路', '公園路', '懷寧街', '華陰街', '市民大道一段', '太原路'],
+      '大同區': ['南京西路', '迪化街', '民生西路', '寧夏路', '重慶北路二段', '延平北路二段', '歸綏街', '涼州街', '昌吉街', '民族西路'],
+      '大同中山區': ['承德路二段', '錦西街', '民權西路', '承德路三段', '庫倫街', '酒泉街', '哈密街', '撫順街', '敦煌路東段', '雙連街'],
+    };
+
     return List.generate(rawAreas.length, (i) {
       final item = rawAreas[i];
       final numStr = (i + 1).toString().padLeft(2, '0');
+      final code = 'A$numStr';
+      final preset = sampleRoutesByCode[code];
+      final List<String> routes;
+      if (preset != null) {
+        routes = preset;
+      } else {
+        final pool = zoneSubRoadPool[item.$2] ?? const <String>[];
+        final count = 5 + (i % 4); // 5..8 routes per beat
+        final built = <String>[item.$1];
+        for (var k = 0; k < pool.length && built.length < count; k++) {
+          final cand = pool[(i + k) % pool.length];
+          if (!built.contains(cand)) built.add(cand);
+        }
+        routes = built;
+      }
       return PatrolArea(
         id: 'area_$numStr',
-        code: 'A$numStr',
+        code: code,
         name: item.$1,
         district: item.$2,
         distanceFromCompanyKm: item.$3,
         basePatrolKm: item.$4,
+        routes: routes,
       );
     });
   }

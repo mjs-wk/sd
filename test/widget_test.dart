@@ -35,6 +35,15 @@ void main() {
       expect(state.officers.length, 50);
       expect(state.ownScooterOfficerCount, 4);
       expect(state.areas.length, 50);
+      expect(state.areas.first.routeCount, 8);
+      expect(
+        state.areas.any((a) => a.code == 'A20' && a.matchesQuery('峨眉街')),
+        isTrue,
+      );
+      expect(
+        PatrolArea.parseRoutes('漢中街、成都路, 昆明街\n峨眉街'),
+        ['漢中街', '成都路', '昆明街', '峨眉街'],
+      );
       expect(state.assignments.length, 46);
       expect(state.standbyScooters.length, 8);
       expect(state.warningAssignmentCount, 0);
@@ -223,6 +232,8 @@ void main() {
     expect(find.text('古亭區'), findsWidgets);
     expect(find.text('大同區'), findsWidgets);
     expect(find.text('大同中山區'), findsWidgets);
+    expect(find.text('8 條路'), findsWidgets);
+    expect(find.text('編輯路線'), findsWidgets);
 
     await tester.tap(find.text('機車車隊管理'));
     await tester.pumpAndSettle();

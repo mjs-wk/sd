@@ -21,7 +21,8 @@ class _RosterPageState extends State<RosterPage> {
   String? _viewingWeekStartIso;
   int _viewingDayIndex = 0;
   String _search = '';
-  String _catalogFilter = 'all'; // 'all' | 'near' | 'mid' | 'far' | district name
+  String _catalogFilter = 'all'; // 'all' | 'near' | 'mid' | 'far' | zone name
+  final Set<String> _expandedAreaIds = {};
 
   String _activeWeekIso(AppState state) {
     _viewingWeekStartIso ??= state.selectedWeekStartIso;
@@ -496,9 +497,7 @@ class _RosterPageState extends State<RosterPage> {
       for (var d = 0; d < 7; d++) {
         final area =
             state.areaById(state.rosterAreaIdForWeek(weekIso, d, o.id));
-        if (area != null &&
-            (area.name.toLowerCase().contains(q) ||
-                area.code.toLowerCase().contains(q))) {
+        if (area != null && area.matchesQuery(q)) {
           return true;
         }
       }
@@ -641,59 +640,67 @@ class _RosterPageState extends State<RosterPage> {
       tintColor = const Color(0xFFFEF2F2);
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: Material(
-        color: tintColor,
+    final cellBox = Material(
+      color: tintColor,
+      borderRadius: BorderRadius.circular(7),
+      child: InkWell(
         borderRadius: BorderRadius.circular(7),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(7),
-          onTap: () => _pickAreaForOfficer(
-            context,
-            state,
-            weekIso,
-            officer,
-            dayIndex,
-            areaId,
+        onTap: () => _pickAreaForOfficer(
+          context,
+          state,
+          weekIso,
+          officer,
+          dayIndex,
+          areaId,
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(color: Colors.grey.shade200),
           ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: area == null
-                ? Text(
-                    '休假',
-                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade500),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${area.code} ${area.name}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF1E293B),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+          child: area == null
+              ? Text(
+                  '休假',
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey.shade500),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${area.code} ${area.name}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF1E293B),
                       ),
-                      Text(
-                        '${area.distanceFromCompanyKm.toStringAsFixed(1)}km · ${officer.estimateDailyKm(area).toStringAsFixed(0)}km/日',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey.shade600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      '${area.distanceFromCompanyKm.toStringAsFixed(1)}km${area.routeCount > 0 ? ' · ${area.routeCount}條路' : ''} · ${officer.estimateDailyKm(area).toStringAsFixed(0)}km',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey.shade600,
                       ),
-                    ],
-                  ),
-          ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
         ),
       ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: area != null && area.routes.isNotEmpty
+          ? Tooltip(
+              message:
+                  '[${area.code}] ${area.name}（${area.district} · 共 ${area.routeCount} 條路）\n${area.routesSummary}',
+              child: cellBox,
+            )
+          : cellBox,
     );
   }
 
@@ -706,12 +713,7 @@ class _RosterPageState extends State<RosterPage> {
     final q = _search.trim().toLowerCase();
     final nearMax = state.ruleConfig.restrictedLowBatteryMaxDistanceKm;
     final areas = state.areas.where((a) {
-      if (q.isNotEmpty) {
-        final match = a.name.toLowerCase().contains(q) ||
-            a.code.toLowerCase().contains(q) ||
-            a.district.toLowerCase().contains(q);
-        if (!match) return false;
-      }
+      if (q.isNotEmpty && !a.matchesQuery(q)) return false;
       if (_catalogFilter == 'near') return a.distanceFromCompanyKm <= nearMax;
       if (_catalogFilter == 'mid') {
         return a.distanceFromCompanyKm > nearMax &&
@@ -730,19 +732,17 @@ class _RosterPageState extends State<RosterPage> {
     final innerWidth = (availableWidth - pad * 2).clamp(260.0, 2400.0);
     const spacing = 10.0;
     final int cols;
-    if (innerWidth >= 1220) {
-      cols = 5;
-    } else if (innerWidth >= 920) {
+    if (innerWidth >= 1180) {
       cols = 4;
-    } else if (innerWidth >= 640) {
+    } else if (innerWidth >= 860) {
       cols = 3;
-    } else if (innerWidth >= 420) {
+    } else if (innerWidth >= 540) {
       cols = 2;
     } else {
       cols = 1;
     }
     final tileWidth =
-        ((innerWidth - spacing * (cols - 1)) / cols).clamp(180.0, 600.0);
+        ((innerWidth - spacing * (cols - 1)) / cols).clamp(220.0, 720.0);
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(pad, 14, pad, isDesktop ? 24 : 84),
@@ -753,7 +753,7 @@ class _RosterPageState extends State<RosterPage> {
           for (final area in areas)
             SizedBox(
               width: cols == 1 ? innerWidth : tileWidth,
-              child: _buildAreaCatalogTile(context, state, area, nearMax),
+              child: _buildAreaCatalogTile(context, state, area, nearMax, q),
             ),
         ],
       ),
@@ -765,105 +765,250 @@ class _RosterPageState extends State<RosterPage> {
     AppState state,
     PatrolArea area,
     double nearMax,
+    String searchLower,
   ) {
     final accent = _distanceAccent(area.distanceFromCompanyKm, nearMax);
+    final routeMatch = searchLower.isNotEmpty &&
+        area.routes.any((r) => r.toLowerCase().contains(searchLower));
+    final isExpanded = _expandedAreaIds.contains(area.id) || routeMatch;
+    final shownRoutes =
+        isExpanded ? area.routes : area.routes.take(3).toList();
+    final hiddenCount = area.routes.length - shownRoutes.length;
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(
+          color: routeMatch ? const Color(0xFFEAB308) : Colors.grey.shade200,
+          width: routeMatch ? 1.4 : 1.0,
+        ),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(10),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _openAreaEditor(context, state, area),
-            child: Container(
-              decoration: BoxDecoration(
-                border: Border(left: BorderSide(color: accent, width: 4)),
-              ),
-              padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: accent, width: 4)),
+          ),
+          padding: const EdgeInsets.fromLTRB(10, 9, 9, 9),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE8F1FD),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          area.code,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1A56DB),
-                          ),
-                        ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F1FD),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      area.code,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1A56DB),
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: DistanceBadge(
-                            area: area,
-                            restrictedMaxKm: nearMax,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.edit_outlined,
-                        size: 15,
-                        color: Colors.grey.shade500,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    area.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF0F172A),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${area.district} · 巡查 ${area.basePatrolKm.toStringAsFixed(0)}km',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey.shade600,
-                          ),
+                  const SizedBox(width: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      area.district,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                  ),
+                  if (area.routeCount > 0) ...[
+                    const SizedBox(width: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDCFCE7),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${area.routeCount} 條路',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF15803D),
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '日約 ${area.baseTotalDayKm.toStringAsFixed(0)}km',
-                        style: const TextStyle(
-                          fontSize: 11,
+                    ),
+                  ],
+                  const Spacer(),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => _openAreaEditor(context, state, area),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: const Text(
+                        '編輯路線',
+                        style: TextStyle(
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF334155),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      area.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  DistanceBadge(
+                    area: area,
+                    restrictedMaxKm: nearMax,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '距${state.ruleConfig.companyAddress} ${area.distanceFromCompanyKm.toStringAsFixed(1)}km · 巡查 ${area.basePatrolKm.toStringAsFixed(0)}km · 日約 ${area.baseTotalDayKm.toStringAsFixed(0)}km',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              ),
+              if (area.routes.isNotEmpty) ...[
+                const SizedBox(height: 7),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final r in shownRoutes)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (searchLower.isNotEmpty &&
+                                        r.toLowerCase().contains(searchLower))
+                                    ? const Color(0xFFFEF08A)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: (searchLower.isNotEmpty &&
+                                          r.toLowerCase().contains(searchLower))
+                                      ? const Color(0xFFEAB308)
+                                      : Colors.grey.shade300,
+                                ),
+                              ),
+                              child: Text(
+                                r,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: (searchLower.isNotEmpty &&
+                                          r.toLowerCase().contains(searchLower))
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
+                                  color: (searchLower.isNotEmpty &&
+                                          r.toLowerCase().contains(searchLower))
+                                      ? const Color(0xFF854D0E)
+                                      : const Color(0xFF334155),
+                                ),
+                              ),
+                            ),
+                          if (hiddenCount > 0)
+                            InkWell(
+                              borderRadius: BorderRadius.circular(5),
+                              onTap: () => setState(
+                                () => _expandedAreaIds.add(area.id),
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE8F1FD),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  '+ 展開其餘 $hiddenCount 條',
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E40AF),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (isExpanded && area.routes.length > 3 && !routeMatch)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: InkWell(
+                            onTap: () => setState(
+                              () => _expandedAreaIds.remove(area.id),
+                            ),
+                            child: Text(
+                              '▲ 收合道路明細',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -1031,6 +1176,8 @@ class _RosterPageState extends State<RosterPage> {
     final nextCode = 'A${(state.areas.length + 1).toString().padLeft(2, '0')}';
     final codeCtrl = TextEditingController(text: existing?.code ?? nextCode);
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final newRoadCtrl = TextEditingController();
+    final routes = List<String>.from(existing?.routes ?? const <String>[]);
     final zoneOptions = <String>[
       ...PatrolArea.nanxiZones,
       if (existing != null &&
@@ -1050,78 +1197,170 @@ class _RosterPageState extends State<RosterPage> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
+            void addRoadsFromInput() {
+              final parsed = PatrolArea.parseRoutes(newRoadCtrl.text);
+              if (parsed.isEmpty) return;
+              setModalState(() {
+                for (final r in parsed) {
+                  if (!routes.contains(r)) routes.add(r);
+                }
+                newRoadCtrl.clear();
+              });
+            }
+
             return AlertDialog(
               title: Text(
-                existing == null ? '新增區域路段' : '編輯路段 [${existing.code}]',
+                existing == null
+                    ? '新增區域路段包'
+                    : '編輯路段包 [${existing.code}] ${existing.name}',
               ),
               content: SizedBox(
-                width: 400,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 110,
-                          child: TextField(
-                            controller: codeCtrl,
-                            decoration: const InputDecoration(labelText: '區域編號'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: selectedZone,
-                            decoration: const InputDecoration(
-                              labelText: '南西場五大區',
+                width: 480,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 110,
+                            child: TextField(
+                              controller: codeCtrl,
+                              decoration:
+                                  const InputDecoration(labelText: '區域編號'),
                             ),
-                            items: zoneOptions
-                                .map(
-                                  (z) => DropdownMenuItem(
-                                    value: z,
-                                    child: Text(z),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) {
-                                setModalState(() => selectedZone = v);
-                              }
-                            },
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(labelText: '路段 ／ 區域名稱'),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      '距${state.ruleConfig.companyAddress}：${distKm.toStringAsFixed(1)} km（最遠 8.5 km）',
-                    ),
-                    Slider(
-                      value: distKm,
-                      min: 0.2,
-                      max: 8.5,
-                      divisions: 83,
-                      onChanged: (v) => setModalState(
-                        () => distKm = double.parse(v.toStringAsFixed(1)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: selectedZone,
+                              decoration: const InputDecoration(
+                                labelText: '南西場五大區',
+                              ),
+                              items: zoneOptions
+                                  .map(
+                                    (z) => DropdownMenuItem(
+                                      value: z,
+                                      child: Text(z),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setModalState(() => selectedZone = v);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text('基準巡查里程：${patrolKm.toStringAsFixed(0)} km'),
-                    Slider(
-                      value: patrolKm,
-                      min: 10,
-                      max: 70,
-                      divisions: 60,
-                      onChanged: (v) =>
-                          setModalState(() => patrolKm = v.roundToDouble()),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: nameCtrl,
+                        decoration:
+                            const InputDecoration(labelText: '線路簡稱 ／ 區域名稱'),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        '距${state.ruleConfig.companyAddress}：${distKm.toStringAsFixed(1)} km（最遠 8.5 km）',
+                      ),
+                      Slider(
+                        value: distKm,
+                        min: 0.2,
+                        max: 8.5,
+                        divisions: 83,
+                        onChanged: (v) => setModalState(
+                          () => distKm = double.parse(v.toStringAsFixed(1)),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text('整組繞行基準里程：${patrolKm.toStringAsFixed(0)} km'),
+                      Slider(
+                        value: patrolKm,
+                        min: 10,
+                        max: 70,
+                        divisions: 60,
+                        onChanged: (v) =>
+                            setModalState(() => patrolKm = v.roundToDouble()),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Text(
+                            '包含路線清單（共 ${routes.length} 條路）',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '可用頓號一次貼多條',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        width: double.infinity,
+                        constraints: const BoxConstraints(minHeight: 68),
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: routes.isEmpty
+                            ? Text(
+                                '尚未加入道路，請於下方輸入路名加入（如：漢中街、成都路、峨眉街）',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.grey.shade500,
+                                ),
+                              )
+                            : Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (var i = 0; i < routes.length; i++)
+                                    InputChip(
+                                      label: Text(
+                                        '${i + 1}. ${routes[i]}',
+                                        style: const TextStyle(fontSize: 11.5),
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                      onDeleted: () => setModalState(
+                                        () => routes.removeAt(i),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: newRoadCtrl,
+                              decoration: const InputDecoration(
+                                hintText: '輸入路名（如：峨眉街、昆明街）按 Enter 加入...',
+                              ),
+                              onSubmitted: (_) => addRoadsFromInput(),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton.tonal(
+                            onPressed: addRoadsFromInput,
+                            child: const Text('＋ 加入'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
               actions: [
@@ -1131,6 +1370,10 @@ class _RosterPageState extends State<RosterPage> {
                 ),
                 FilledButton(
                   onPressed: () {
+                    final pending = PatrolArea.parseRoutes(newRoadCtrl.text);
+                    for (final r in pending) {
+                      if (!routes.contains(r)) routes.add(r);
+                    }
                     final name = nameCtrl.text.trim();
                     if (name.isEmpty) return;
                     final code = codeCtrl.text.trim().isEmpty
@@ -1145,6 +1388,7 @@ class _RosterPageState extends State<RosterPage> {
                               district: selectedZone,
                               distanceFromCompanyKm: distKm,
                               basePatrolKm: patrolKm,
+                              routes: routes,
                             )
                           : existing.copyWith(
                               code: code,
@@ -1152,6 +1396,7 @@ class _RosterPageState extends State<RosterPage> {
                               district: selectedZone,
                               distanceFromCompanyKm: distKm,
                               basePatrolKm: patrolKm,
+                              routes: routes,
                             ),
                     );
                   },
@@ -1166,6 +1411,7 @@ class _RosterPageState extends State<RosterPage> {
 
     codeCtrl.dispose();
     nameCtrl.dispose();
+    newRoadCtrl.dispose();
 
     if (result != null) {
       if (existing == null) {
@@ -1236,12 +1482,7 @@ class _AreaTilePickerDialogState extends State<_AreaTilePickerDialog> {
 
     final q = _search.trim().toLowerCase();
     final filteredAreas = state.areas.where((a) {
-      if (q.isNotEmpty) {
-        final match = a.code.toLowerCase().contains(q) ||
-            a.name.toLowerCase().contains(q) ||
-            a.district.toLowerCase().contains(q);
-        if (!match) return false;
-      }
+      if (q.isNotEmpty && !a.matchesQuery(q)) return false;
       if (_filter == 'empty') return !assignedByArea.containsKey(a.id);
       if (_filter == 'near') return a.distanceFromCompanyKm <= nearMax;
       if (_filter == 'mid') {
@@ -1563,7 +1804,12 @@ class _AreaTilePickerDialogState extends State<_AreaTilePickerDialog> {
       );
     }
 
-    return Container(
+    final q = _search.trim().toLowerCase();
+    final matchedRoad = q.isEmpty
+        ? null
+        : area.routes.where((r) => r.toLowerCase().contains(q)).firstOrNull;
+
+    final tileWidget = Container(
       decoration: BoxDecoration(
         color: isCurrent
             ? const Color(0xFFEFF6FF)
@@ -1572,8 +1818,12 @@ class _AreaTilePickerDialogState extends State<_AreaTilePickerDialog> {
                 : Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isCurrent ? const Color(0xFF1A56DB) : Colors.grey.shade200,
-          width: isCurrent ? 1.5 : 1.0,
+          color: isCurrent
+              ? const Color(0xFF1A56DB)
+              : matchedRoad != null
+                  ? const Color(0xFFEAB308)
+                  : Colors.grey.shade200,
+          width: isCurrent || matchedRoad != null ? 1.5 : 1.0,
         ),
       ),
       child: ClipRRect(
@@ -1616,12 +1866,35 @@ class _AreaTilePickerDialogState extends State<_AreaTilePickerDialog> {
                       color: Color(0xFF1E293B),
                     ),
                   ),
+                  if (matchedRoad != null) ...[
+                    const SizedBox(height: 2),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF08A),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '含：$matchedRoad',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF854D0E),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 3),
                   Row(
                     children: [
                       Expanded(
                         child: Text(
-                          '${area.district}·${area.distanceFromCompanyKm.toStringAsFixed(1)}km',
+                          '${area.district}${area.routeCount > 0 ? '·${area.routeCount}條路' : ''}·${area.distanceFromCompanyKm.toStringAsFixed(1)}km',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1647,6 +1920,12 @@ class _AreaTilePickerDialogState extends State<_AreaTilePickerDialog> {
           ),
         ),
       ),
+    );
+
+    if (area.routes.isEmpty) return tileWidget;
+    return Tooltip(
+      message: '[${area.code}] 包含 ${area.routeCount} 條路：\n${area.routesSummary}',
+      child: tileWidget,
     );
   }
 }

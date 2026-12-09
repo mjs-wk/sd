@@ -213,7 +213,7 @@ function doPost(e) {
       _writeObjectsToSheet(
         ss,
         SHEET_NAMES.areas,
-        ['id', 'code', 'name', 'district', 'distanceFromCompanyKm', 'basePatrolKm'],
+        ['id', 'code', 'name', 'district', 'distanceFromCompanyKm', 'basePatrolKm', 'routes'],
         data.areas
       );
     }

@@ -343,6 +343,7 @@ class CloudSyncService {
               'district': a.district,
               'distanceFromCompanyKm': a.distanceFromCompanyKm,
               'basePatrolKm': a.basePatrolKm,
+              'routes': a.routes.join('、'),
             },
           )
           .toList(),
@@ -430,6 +431,7 @@ class CloudSyncService {
         ),
         distanceFromCompanyKm: asDouble(m['distanceFromCompanyKm'], 1.0),
         basePatrolKm: asDouble(m['basePatrolKm'], 30.0),
+        routes: PatrolArea.parseRoutes(m['routes']),
       );
     }).toList();
 

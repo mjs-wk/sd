@@ -52,6 +52,7 @@ class PatrolArea {
     required this.district,
     required this.distanceFromCompanyKm,
     required this.basePatrolKm,
+    this.routes = const [],
   });
 
   final String id;
@@ -59,11 +60,45 @@ class PatrolArea {
   final String name;
   final String district;
 
-  /// One-way distance from depot (和平西路二段26號), range ~0.3 to 8.5 km.
+  /// One-way distance from depot (南西場), range ~0.3 to 8.5 km.
   final double distanceFromCompanyKm;
 
   /// Typical base daily patrol mileage within this area for a standard rider.
   final double basePatrolKm;
+
+  /// Multiple streets / sub-routes bundled inside this single patrol beat (e.g. A01 has 8 roads).
+  final List<String> routes;
+
+  int get routeCount => routes.length;
+
+  String get routesSummary => routes.isEmpty ? name : routes.join('、');
+
+  bool matchesQuery(String rawQuery) {
+    final q = rawQuery.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return code.toLowerCase().contains(q) ||
+        name.toLowerCase().contains(q) ||
+        district.toLowerCase().contains(q) ||
+        routes.any((r) => r.toLowerCase().contains(q));
+  }
+
+  /// Parses routes from either a JSON list or a delimited string (e.g. from Google Sheets).
+  static List<String> parseRoutes(dynamic raw) {
+    if (raw == null) return const [];
+    if (raw is List) {
+      return raw
+          .map((e) => e.toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    final str = raw.toString().trim();
+    if (str.isEmpty) return const [];
+    return str
+        .split(RegExp(r'[、,，|\r\n]+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
 
   DistanceTier get distanceTier {
     if (distanceFromCompanyKm <= 3.5) return DistanceTier.near;
@@ -80,6 +115,7 @@ class PatrolArea {
     String? district,
     double? distanceFromCompanyKm,
     double? basePatrolKm,
+    List<String>? routes,
   }) {
     return PatrolArea(
       id: id ?? this.id,
@@ -89,6 +125,7 @@ class PatrolArea {
       distanceFromCompanyKm:
           (distanceFromCompanyKm ?? this.distanceFromCompanyKm).clamp(0.1, 8.5),
       basePatrolKm: (basePatrolKm ?? this.basePatrolKm).clamp(5.0, 120.0),
+      routes: routes ?? this.routes,
     );
   }
 }
