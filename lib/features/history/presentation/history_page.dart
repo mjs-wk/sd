@@ -73,6 +73,7 @@ class _HistoryPageState extends State<HistoryPage> {
         return Column(
           children: [
             Container(
+              width: double.infinity,
               color: Colors.white,
               padding: EdgeInsets.fromLTRB(
                 isDesktop ? 20 : 14,

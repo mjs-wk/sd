@@ -589,6 +589,12 @@ class AppState extends ChangeNotifier {
     runAutoDispatch(keepLocks: true);
   }
 
+  void addArea(PatrolArea area) {
+    _areas = [..._areas, area];
+    _persistLocal();
+    notifyListeners();
+  }
+
   void updateScooterBattery(String scooterId, int bars) {
     _scooters = _scooters
         .map((s) => s.id == scooterId ? s.copyWith(batteryBars: bars) : s)

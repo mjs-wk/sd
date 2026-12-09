@@ -215,6 +215,9 @@ void main() {
     await tester.tap(find.text('多週區域排班'));
     await tester.pumpAndSettle();
     expect(find.text('多週 7 天矩陣排班表'), findsOneWidget);
+    await tester.tap(find.textContaining('區域路段庫'));
+    await tester.pumpAndSettle();
+    expect(find.text('新增區域路段'), findsOneWidget);
 
     await tester.tap(find.text('機車車隊管理'));
     await tester.pumpAndSettle();
@@ -223,7 +226,12 @@ void main() {
 
     await tester.tap(find.text('開單人員管理'));
     await tester.pumpAndSettle();
-    expect(find.text('騎行習慣 / 里程係數'), findsOneWidget);
+    expect(find.text('人員方塊牆'), findsOneWidget);
+    expect(find.text('分組看板（拖曳切換）'), findsOneWidget);
+    await tester.tap(find.text('分組看板（拖曳切換）'));
+    await tester.pumpAndSettle();
+    expect(find.text('配發公司車（在職）'), findsOneWidget);
+    expect(find.text('已停用（離職／長假）'), findsOneWidget);
 
     await tester.tap(find.text('歷史紀錄查詢'));
     await tester.pumpAndSettle();
